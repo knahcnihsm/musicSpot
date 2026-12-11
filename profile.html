@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile & Settings | MusicSpot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+<header class="topbar">
+  <input type="checkbox" id="menu-toggle" aria-hidden="true">
+  <div class="wrap bar">
+    <div class="d-flex align-items-center">
+      <a href="index.html" class="logo" aria-label="MusicSpot"><b><span style="color:#E5484D">M</span><span style="color:#F5A524">u</span><span style="color:#F1D54A">s</span><span style="color:#4CC38A">i</span><span style="color:#5B8DEF">c</span></b><i>Spot</i></a>
+      <nav class="nav-ms" aria-label="Primary"><a href="index.html">Dashboard</a><a href="analytics.html">Analytics</a><a href="my-music.html">My Music</a><a href="memories.html">Memories</a><a href="friends.html">Friends</a><a href="compatibility.html">Compatibility</a><a href="leaderboard.html">Leaderboard</a></nav>
+    </div>
+    <div class="tb-right">
+      <a href="#" class="mood"><i class="bi bi-emoji-smile"></i><span class="d-none d-lg-inline">Mood &amp; Emotion</span><span class="d-lg-none">Mood</span><i class="bi bi-chevron-down"></i></a>
+      <a href="#" class="bell" aria-label="Notifications"><i class="bi bi-bell"></i></a>
+      <a href="profile.html" class="user-pill"><span class="av"></span>@mohankumar</a>
+      <label for="menu-toggle" class="burger d-lg-none" aria-label="Menu"><i class="bi bi-list"></i></label>
+    </div>
+  </div>
+  <nav class="mobile-menu" aria-label="Mobile"><a href="index.html">Dashboard</a><a href="analytics.html">Analytics</a><a href="my-music.html">My Music</a><a href="memories.html">Memories</a><a href="friends.html">Friends</a><a href="compatibility.html">Compatibility</a><a href="leaderboard.html">Leaderboard</a><a href="profile.html">Profile &amp; Settings</a></nav>
+</header>
+<main class="wrap">
+<div class="d-none d-lg-block">
+<div class="d-flex justify-content-between align-items-center py-4 border-bottom mb-4" style="border-color:var(--line)!important">
+  <div class="d-flex align-items-center gap-4"><span class="cv cv100 round" style="width:94px;height:94px"></span><div><div class="h1" style="font-size:24px;line-height:32px">@mohankumar</div><div class="muted my-1">Indie electronic listener, late-night train traveller, and memory archivist.</div><div class="mono"><span class="muted">24</span> Followers <span class="muted ms-2">18</span> Following <span class="c-gold ms-2"><i class="bi bi-fire"></i> 14 Days Music Streak</span></div></div></div>
+  <div class="d-flex gap-2"><a href="#" class="btn-s">Edit Profile</a><a href="#" class="btn-p">Logout</a></div>
+</div>
+<div class="row gx-5 sec pb-4 border-bottom" style="border-color:var(--line)!important">
+  <div class="col-6"><h2 class="sec-t">Public Playlists</h2><div class="line-row" style="padding:8px 4px"><span style="font-size:16px">Harris Jayaraj Hits</span><span class="mono muted" style="font-size:11px">24 tracks • Public</span></div><div class="line-row" style="padding:8px 4px"><span style="font-size:16px">Morning Focus</span><span class="mono muted" style="font-size:11px">16 tracks • Public</span></div></div>
+  <div class="col-6"><h2 class="sec-t">Liked Playlists</h2><div class="line-row" style="padding:8px 4px"><span style="font-size:16px">Rainy Commute (by AKASH J)</span><span class="mono c-lav" style="font-size:11px">18 tracks</span></div><div class="line-row" style="padding:8px 4px"><span style="font-size:16px">Tamil Night Vibes Study (Curated)</span><span class="mono c-lav" style="font-size:11px">30 tracks</span></div></div>
+</div>
+<div class="tabs-ms"><a href="#" class="on">Edit Profile</a><a href="#">Account Settings</a><a href="#">Privacy Settings</a><a href="#">Notification Settings</a><a href="#">Music Preferences</a></div>
+<div class="row g-3"><div class="col-6"><label class="flabel" for="dn">Display Name</label><input id="dn" class="inp" style="height:40px" value="Mohankumar"></div><div class="col-6"><label class="flabel" for="un">Username</label><input id="un" class="inp" style="height:40px" value="@mohankumar"></div>
+<div class="col-12"><label class="flabel" for="bio">Bio</label><textarea id="bio" class="inp" rows="2">Indie electronic listener, late-night train traveller, and memory archivist.</textarea></div><div class="col-12"><a href="#" class="btn-p">Save Profile</a></div></div>
+</div><div class="d-lg-none text-center">
+<div class="pt-5 pb-3"><div class="h1" style="font-size:24px;line-height:32px">Mohankumar</div><div class="mono muted">@mohankumar</div><p class="muted my-2">Tamil film music enthusiast, Harris Jayaraj melody collector, and late-night listener.</p><a href="#" class="btn-s btn-block">Edit Profile</a></div>
+<div class="row border-top border-bottom py-3 mb-4 text-center" style="border-color:var(--line)!important"><div class="col-6 border-end" style="border-color:var(--line)!important"><div class="h1" style="font-size:24px">62</div><div class="mono muted">FOLLOWERS</div></div><div class="col-6"><div class="h1" style="font-size:24px">48</div><div class="mono muted">FOLLOWING</div></div></div>
+<div class="text-start">
+<h2 class="sec-t">Music Profile</h2><div class="sec"><div class="line-row" style="padding:8px 4px"><span style="font-size:16px">Liked Playlists</span><span class="mono muted" style="font-size:11px">6 playlists</span></div><div class="line-row" style="padding:8px 4px"><span style="font-size:16px">Public Playlists</span><span class="mono muted" style="font-size:11px">4 playlists</span></div><div class="line-row" style="padding:8px 4px"><span style="font-size:16px">Music Listening Streak</span><span class="mono c-gold" style="font-size:12px"><i class="bi bi-fire"></i> 14 Days</span></div></div>
+<h2 class="sec-t pt-3 border-top" style="border-color:var(--line)!important">Privacy Settings</h2><div class="sec"><div class="linkrow"><span>Public Playlists</span><i class="bi bi-check-circle-fill c-sage" style="font-size:22px"></i></div><div class="linkrow"><span>Private Playlists</span><i class="bi bi-check-circle-fill c-sage" style="font-size:22px"></i></div><div class="linkrow"><span>Listening Activity</span><i class="bi bi-check-circle-fill c-sage" style="font-size:22px"></i></div><div class="linkrow"><span>Music Notes</span><i class="bi bi-check-circle-fill c-sage" style="font-size:22px"></i></div><div class="linkrow"><span>Social Activity</span><span class="chk off"></span></div></div>
+<h2 class="sec-t pt-3 border-top" style="border-color:var(--line)!important">Profile Settings</h2><div class="sec"><a href="#" class="linkrow"><span>Account Settings</span><i class="bi bi-chevron-right muted"></i></a><a href="#" class="linkrow"><span>Notification Settings</span><i class="bi bi-chevron-right muted"></i></a><a href="#" class="linkrow"><span>Music Preferences</span><i class="bi bi-chevron-right muted"></i></a></div>
+<a href="#" class="btn-s btn-block btn-danger2 mb-4"><i class="bi bi-box-arrow-right"></i>Logout</a></div>
+</div>
+</main>
+<footer class="player">
+  <div class="pbar-m d-lg-none"><i></i></div>
+  <div class="wrap pl-in">
+    <div class="d-flex d-lg-none align-items-center justify-content-between w-100 pl-m">
+      <a href="song-details.html" class="pl-song"><span class="cv cv40"></span><span><span class="t d-block">Vaseegara</span><span class="a d-block">Harris Jayaraj</span></span></a>
+      <div class="ctl"><i class="bi bi-skip-start-fill"></i><span class="playbtn"><i class="bi bi-pause-fill"></i></span><i class="bi bi-skip-end-fill"></i></div>
+    </div>
+    <div class="pl-d pl-left align-items-center gap-2">
+      <a href="song-details.html" class="pl-song"><span class="cv cv48"></span><span><span class="t d-block">Vaseegara</span><span class="a d-block">Harris Jayaraj</span></span></a>
+      <i class="bi bi-heart" style="font-size:20px"></i>
+    </div>
+    <div class="pl-d pl-mid flex-column align-items-center gap-1">
+      <div class="ctl"><i class="bi bi-shuffle sm"></i><i class="bi bi-skip-start-fill"></i><span class="playbtn"><i class="bi bi-pause-fill"></i></span><i class="bi bi-skip-end-fill"></i><i class="bi bi-repeat sm"></i></div>
+      <div class="d-flex align-items-center gap-2 w-100"><span class="mono muted">1:24</span><div class="track flex-grow-1"><i class="" style="width:40%"></i></div><span class="mono muted">3:42</span></div>
+    </div>
+    <div class="pl-d pl-right align-items-center justify-content-end gap-2">
+      <i class="bi bi-volume-up" style="font-size:18px"></i>
+      <div class="track" style="width:80px"><i class="" style="width:75%"></i></div>
+      <a href="#" class="btn-s btn-sm2">Lyrics</a><a href="#" class="btn-s btn-sm2">Queue</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard | MusicSpot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+<header class="topbar">
+  <input type="checkbox" id="menu-toggle" aria-hidden="true">
+  <div class="wrap bar">
+    <div class="d-flex align-items-center">
+      <a href="index.html" class="logo" aria-label="MusicSpot"><b><span style="color:#E5484D">M</span><span style="color:#F5A524">u</span><span style="color:#F1D54A">s</span><span style="color:#4CC38A">i</span><span style="color:#5B8DEF">c</span></b><i>Spot</i></a>
+      <nav class="nav-ms" aria-label="Primary"><a href="index.html" class="active">Dashboard</a><a href="analytics.html">Analytics</a><a href="my-music.html">My Music</a><a href="memories.html">Memories</a><a href="friends.html">Friends</a><a href="compatibility.html">Compatibility</a><a href="leaderboard.html">Leaderboard</a></nav>
+    </div>
+    <div class="tb-right">
+      <a href="#" class="mood"><i class="bi bi-emoji-smile"></i><span class="d-none d-lg-inline">Mood &amp; Emotion</span><span class="d-lg-none">Mood</span><i class="bi bi-chevron-down"></i></a>
+      <a href="#" class="bell" aria-label="Notifications"><i class="bi bi-bell"></i></a>
+      <a href="profile.html" class="user-pill"><span class="av"></span>@mohankumar</a>
+      <label for="menu-toggle" class="burger d-lg-none" aria-label="Menu"><i class="bi bi-list"></i></label>
+    </div>
+  </div>
+  <nav class="mobile-menu" aria-label="Mobile"><a href="index.html" class="active">Dashboard</a><a href="analytics.html">Analytics</a><a href="my-music.html">My Music</a><a href="memories.html">Memories</a><a href="friends.html">Friends</a><a href="compatibility.html">Compatibility</a><a href="leaderboard.html">Leaderboard</a><a href="profile.html">Profile &amp; Settings</a></nav>
+</header>
+<main class="wrap">
+<div class="d-none d-lg-block">
+<div class="page-head"><div><h1>Welcome back, Mohankumar</h1><p>Here is your listening activity, top tracks, and personalised discovery feed.</p></div><div class="eq" aria-hidden="true"><span style="height:16px"></span><span style="height:28px"></span><span style="height:20px"></span><span style="height:32px"></span><span style="height:24px"></span><span style="height:16px"></span></div></div>
+<div class="field sec"><i class="bi bi-search"></i><input type="search" placeholder="Search songs, artists, albums and playlists..." aria-label="Search"></div>
+<div class="row gx-4 sec">
+  <div class="col-6"><h2 class="sec-t">Recently Played Songs</h2>
+    <div class="srow"><div class="s-main"><span class="s-idx">1</span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj</div></div></div><div class="s-end"><span>3:42</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 b"></span><div class="s-txt"><div class="s-title">Nenjukkul Peidhidum</div><div class="s-sub">Harris Jayaraj</div></div></div><div class="s-end"><span>4:08</span></div></div><div class="srow active"><div class="s-main"><span class="s-idx"><i class="bi bi-play-fill"></i></span><span class="cv cv44 c"></span><div class="s-txt"><div class="s-title">Munbe Vaa</div><div class="s-sub">A. R. Rahman</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:19</span><i class="bi bi-three-dots"></i></div></div><div class="srow"><div class="s-main"><span class="s-idx">4</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Enamo Aedho</div><div class="s-sub">Yuvan Shankar Raja</div></div></div><div class="s-end"><span>2:55</span></div></div>
+  </div>
+  <div class="col-6"><div class="d-flex justify-content-between align-items-center sec-t"><h2>Most Played Songs</h2><a href="analytics.html" class="lbl c-sage">See Analytics</a></div>
+    <div class="srow active"><div class="s-main"><span class="s-idx"><i class="bi bi-play-fill"></i></span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj • 142 plays</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:42</span><i class="bi bi-three-dots"></i></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Enamo Aedho</div><div class="s-sub">Yuvan Shankar Raja • 118 plays</div></div></div><div class="s-end"><span>2:55</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">3</span><span class="cv cv44 c"></span><div class="s-txt"><div class="s-title">Oru Kal Oru Kannadi</div><div class="s-sub">Yuvan Shankar Raja • 96 plays</div></div></div><div class="s-end"><span>4:08</span></div></div>
+  </div>
+</div>
+<div class="sec"><h2 class="sec-t">Recommended Playlists</h2>
+  <div class="row g-3">
+    <div class="col-6"><div class="pl-item"><div class="l"><span class="cv cv56 b"></span><div><div class="s-title">Harris Jayaraj Melody Collection</div><div class="s-sub">Soothing Tamil melodies for deep focus • 20 tracks</div></div></div><a href="my-music.html" class="btn-p btn-sm2">Play</a></div></div>
+    <div class="col-6"><div class="pl-item"><div class="l"><span class="cv cv56 a"></span><div><div class="s-title">Harris Jayaraj Hits</div><div class="s-sub">Classic Harris Jayaraj hits for night rides • 24 tracks</div></div></div><a href="my-music.html" class="btn-p btn-sm2">Play</a></div></div>
+  </div>
+</div>
+<div class="sec"><h2 class="sec-t">Favourite Artists</h2>
+  <div class="row g-3 text-center">
+    <div class="col-4 py-2"><span class="cv cv80 round d-inline-block c"></span><div class="s-title mt-2" style="overflow:visible">A. R. Rahman</div><div class="mono muted">312 plays</div></div>
+    <div class="col-4 py-2"><span class="cv cv80 round d-inline-block a"></span><div class="s-title mt-2" style="overflow:visible">Harris Jayaraj</div><div class="mono muted">245 plays</div></div>
+    <div class="col-4 py-2"><span class="cv cv80 round d-inline-block d"></span><div class="s-title mt-2" style="overflow:visible">Yuvan Shankar Raja</div><div class="mono muted">198 plays</div></div>
+  </div>
+</div>
+<div class="divider pt-3 sec">
+  <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="d-flex align-items-center gap-2"><i class="bi bi-fire c-gold" style="font-size:24px"></i>Listening Streak</h2><span class="mono c-gold" style="font-weight:600">14 CONSECUTIVE DAYS</span></div>
+  <div class="track h12 mb-2"><i class="gold" style="width:83.33%"></i></div>
+  <div class="d-flex justify-content-between"><span class="s-sub">7-day weekly goal: 6/7 days active • Keep the rhythm going!</span><span class="mono muted">15 mins daily cap</span></div>
+</div>
+</div><div class="d-lg-none">
+<div class="page-head" style="display:block;padding-top:16px;padding-bottom:12px;margin-bottom:16px"><h1>Welcome back,<br>Mohankumar</h1><p class="mono" style="margin-top:4px">@mohankumar</p><p style="margin-top:2px">Your personal listening overview and discovery feed.</p></div>
+<div class="field sec"><i class="bi bi-search"></i><input type="search" placeholder="Search songs, artists, albums..." aria-label="Search"></div>
+<div class="sec"><h2 class="sec-t">Recently Played Songs</h2>
+  <div class="hscroll">
+    <div class="pcard"><span class="cv a"></span><div class="t">Vaseegara</div><div class="a">Harris Jayaraj</div><a href="#" class="btn-p btn-sm2 btn-block"><i class="bi bi-play-fill"></i>Play</a></div>
+    <div class="pcard"><span class="cv b"></span><div class="t">Nenjukkul Peidhidum</div><div class="a">Harris Jayaraj</div><a href="#" class="btn-p btn-sm2 btn-block"><i class="bi bi-play-fill"></i>Play</a></div>
+    <div class="pcard"><span class="cv c"></span><div class="t">Munbe Vaa</div><div class="a">A. R. Rahman</div><a href="#" class="btn-p btn-sm2 btn-block"><i class="bi bi-play-fill"></i>Play</a></div>
+  </div>
+</div>
+<a href="my-music.html" class="rowcard sec"><span class="d-flex align-items-center gap-2 s-title" style="overflow:visible"><i class="bi bi-heart c-lav" style="font-size:20px"></i>Liked Playlist</span><i class="bi bi-arrow-right muted" style="font-size:20px"></i></a>
+<div class="sec"><div class="d-flex justify-content-between align-items-center sec-t"><h2>Most Played Songs</h2><a href="analytics.html" class="lbl c-sage">Analytics</a></div>
+  <div class="srow"><div class="s-main"><span class="s-idx">1</span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj</div></div></div><div class="s-end"><span>3:42</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Enamo Aedho</div><div class="s-sub">Yuvan Shankar Raja</div></div></div><div class="s-end"><span>2:55</span></div></div><div class="srow active"><div class="s-main"><span class="s-idx"><i class="bi bi-play-fill"></i></span><span class="cv cv44 c"></span><div class="s-txt"><div class="s-title">Oru Kal Oru Kannadi</div><div class="s-sub">Yuvan Shankar Raja</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>4:08</span><i class="bi bi-three-dots"></i></div></div>
+</div>
+<div class="sec"><h2 class="sec-t">Favourite Artists</h2>
+  <div class="hscroll text-center">
+    <div style="width:110px;flex:none"><span class="cv cv80 round d-inline-block c"></span><div class="s-title mt-2" style="font-size:15px">A. R. Rahman</div></div>
+    <div style="width:110px;flex:none"><span class="cv cv80 round d-inline-block a"></span><div class="s-title mt-2" style="font-size:15px">Harris Jayaraj</div></div>
+    <div style="width:110px;flex:none"><span class="cv cv80 round d-inline-block d"></span><div class="s-title mt-2" style="font-size:15px">Yuvan Shankar Raja</div></div>
+  </div>
+</div>
+<div class="sec"><h2 class="sec-t">Recommended Playlists</h2>
+  <div class="pl-item"><div class="l"><span class="cv cv56 b"></span><div style="min-width:0"><div class="s-title">Harris Jayaraj Melody Collection</div><div class="s-sub">Soothing Tamil melodies for deep focus</div></div></div><a href="my-music.html" class="btn-p btn-sm2">Play</a></div>
+  <div class="pl-item"><div class="l"><span class="cv cv56 a"></span><div style="min-width:0"><div class="s-title">Harris Jayaraj Hits</div><div class="s-sub">Classic Harris Jayaraj hits for night rides</div></div></div><a href="my-music.html" class="btn-p btn-sm2">Play</a></div>
+</div>
+<div class="divider pt-3 sec">
+  <div class="d-flex justify-content-between align-items-center"><span class="mono c-gold" style="letter-spacing:.5px">LISTENING STREAK</span><i class="bi bi-fire c-gold" style="font-size:20px"></i></div>
+  <div class="h1 my-1" style="font-size:24px;line-height:32px">14 Consecutive Days</div>
+  <div class="track h12 mb-2"><i class="gold" style="width:83.33%"></i></div>
+  <div class="s-sub">15 mins daily goal met • Healthy cap active</div>
+</div>
+</div>
+</main>
+<footer class="player">
+  <div class="pbar-m d-lg-none"><i></i></div>
+  <div class="wrap pl-in">
+    <div class="d-flex d-lg-none align-items-center justify-content-between w-100 pl-m">
+      <a href="song-details.html" class="pl-song"><span class="cv cv40"></span><span><span class="t d-block">Vaseegara</span><span class="a d-block">Harris Jayaraj</span></span></a>
+      <div class="ctl"><i class="bi bi-skip-start-fill"></i><span class="playbtn"><i class="bi bi-pause-fill"></i></span><i class="bi bi-skip-end-fill"></i></div>
+    </div>
+    <div class="pl-d pl-left align-items-center gap-2">
+      <a href="song-details.html" class="pl-song"><span class="cv cv48"></span><span><span class="t d-block">Vaseegara</span><span class="a d-block">Harris Jayaraj</span></span></a>
+      <i class="bi bi-heart" style="font-size:20px"></i>
+    </div>
+    <div class="pl-d pl-mid flex-column align-items-center gap-1">
+      <div class="ctl"><i class="bi bi-shuffle sm"></i><i class="bi bi-skip-start-fill"></i><span class="playbtn"><i class="bi bi-pause-fill"></i></span><i class="bi bi-skip-end-fill"></i><i class="bi bi-repeat sm"></i></div>
+      <div class="d-flex align-items-center gap-2 w-100"><span class="mono muted">1:24</span><div class="track flex-grow-1"><i class="" style="width:40%"></i></div><span class="mono muted">3:42</span></div>
+    </div>
+    <div class="pl-d pl-right align-items-center justify-content-end gap-2">
+      <i class="bi bi-volume-up" style="font-size:18px"></i>
+      <div class="track" style="width:80px"><i class="" style="width:75%"></i></div>
+      <a href="#" class="btn-s btn-sm2">Lyrics</a><a href="#" class="btn-s btn-sm2">Queue</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

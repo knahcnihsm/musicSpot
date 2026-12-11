@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Music Memories | MusicSpot</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <link href="assets/css/style.css" rel="stylesheet" />
+  </head>
+  <body>
+    <header class="topbar">
+      <input type="checkbox" id="menu-toggle" aria-hidden="true" />
+      <div class="wrap bar">
+        <div class="d-flex align-items-center">
+          <a href="index.html" class="logo" aria-label="MusicSpot"
+            ><b
+              ><span style="color: #e5484d">M</span
+              ><span style="color: #f5a524">u</span
+              ><span style="color: #f1d54a">s</span
+              ><span style="color: #4cc38a">i</span
+              ><span style="color: #5b8def">c</span></b
+            ><i>Spot</i></a
+          >
+          <nav class="nav-ms" aria-label="Primary">
+            <a href="index.html">Dashboard</a
+            ><a href="analytics.html">Analytics</a
+            ><a href="my-music.html">My Music</a
+            ><a href="memories.html" class="active">Memories</a
+            ><a href="friends.html">Friends</a
+            ><a href="compatibility.html">Compatibility</a
+            ><a href="leaderboard.html">Leaderboard</a>
+          </nav>
+        </div>
+        <div class="tb-right">
+          <a href="#" class="mood"
+            ><i class="bi bi-emoji-smile"></i
+            ><span class="d-none d-lg-inline">Mood &amp; Emotion</span
+            ><span class="d-lg-none">Mood</span
+            ><i class="bi bi-chevron-down"></i
+          ></a>
+          <a href="#" class="bell" aria-label="Notifications"
+            ><i class="bi bi-bell"></i
+          ></a>
+          <a href="profile.html" class="user-pill"
+            ><span class="av"></span>@mohankumar</a
+          >
+          <label for="menu-toggle" class="burger d-lg-none" aria-label="Menu"
+            ><i class="bi bi-list"></i
+          ></label>
+        </div>
+      </div>
+      <nav class="mobile-menu" aria-label="Mobile">
+        <a href="index.html">Dashboard</a><a href="analytics.html">Analytics</a
+        ><a href="my-music.html">My Music</a
+        ><a href="memories.html" class="active">Memories</a
+        ><a href="friends.html">Friends</a
+        ><a href="compatibility.html">Compatibility</a
+        ><a href="leaderboard.html">Leaderboard</a
+        ><a href="profile.html">Profile &amp; Settings</a>
+      </nav>
+    </header>
+    <main class="wrap">
+      <div class="d-none d-lg-block">
+        <div class="page-head">
+          <div>
+            <h1>Music Memories</h1>
+            <p>
+              Personal notes, uploaded photos, and uploaded videos linked to
+              your favourite songs.
+            </p>
+          </div>
+          <a href="#" class="btn-p"
+            ><i class="bi bi-plus-lg"></i>Create New Memory</a
+          >
+        </div>
+        <div class="d-flex justify-content-between align-items-center sec">
+          <div class="chips">
+            <a href="#" class="on">All Memories (3)</a
+            ><a href="#">With Photos</a><a href="#">With Videos</a
+            ><a href="#">Notes Only</a>
+          </div>
+          <select
+            class="inp"
+            style="
+              width: auto;
+              height: 34px;
+              padding: 4px 12px;
+              font-size: 12px;
+            "
+            aria-label="Sort"
+          >
+            <option>Sort: Newest First</option>
+            <option>Sort: Oldest First</option>
+          </select>
+        </div>
+        <div class="row g-4">
+          <div class="col-4">
+            <div class="media" style="height: 158px">
+              <span class="tg">PHOTO</span>
+            </div>
+            <div class="mono muted mt-3">Nov 18, 2026</div>
+            <p class="mt-1">
+              Harris Jayaraj melodies never get old. This track played right as
+              the rain started.
+            </p>
+            <a href="song-details.html" class="lbl c-gold d-block mt-3"
+              >Vaseegara</a
+            >
+            <div
+              class="d-flex justify-content-between border-top mt-2 pt-2"
+              style="border-color: var(--line) !important"
+            >
+              <a href="#" class="lbl text-decoration-underline">View Detail</a
+              ><span class="lbl muted"
+                ><a href="#">Edit</a><a href="#" class="ms-2">Delete</a></span
+              >
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="media" style="height: 158px">
+              <span class="tg">VIDEO • 0:32</span
+              ><span class="big-play"><i class="bi bi-play"></i></span>
+            </div>
+            <div class="mono muted mt-3">Oct 04, 2026</div>
+            <p class="mt-1">
+              Short clip from the rooftop acoustic session with friends.
+            </p>
+            <a href="song-details.html" class="lbl c-gold d-block mt-3"
+              >Nenjukkul Peidhidum</a
+            >
+            <div
+              class="d-flex justify-content-between border-top mt-2 pt-2"
+              style="border-color: var(--line) !important"
+            >
+              <a href="#" class="lbl text-decoration-underline">View Detail</a
+              ><span class="lbl muted"
+                ><a href="#">Edit</a><a href="#" class="ms-2">Delete</a></span
+              >
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="media" style="height: 158px; background: var(--s1)">
+              <div class="text-center">
+                <i
+                  class="bi bi-journal-text c-gold"
+                  style="font-size: 28px"
+                ></i>
+                <div class="mono c-gold mt-2">PERSONAL NOTE MEMORY</div>
+              </div>
+            </div>
+            <div class="mono muted mt-3">Sep 12, 2026</div>
+            <p class="mt-1">
+              First morning coffee in Kyoto while listening to this on repeat.
+            </p>
+            <a href="song-details.html" class="lbl c-gold d-block mt-3"
+              >Munbe Vaa</a
+            >
+            <div
+              class="d-flex justify-content-between border-top mt-2 pt-2"
+              style="border-color: var(--line) !important"
+            >
+              <a href="#" class="lbl text-decoration-underline">View Detail</a
+              ><span class="lbl muted"
+                ><a href="#">Edit</a><a href="#" class="ms-2">Delete</a></span
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="d-lg-none">
+        <div
+          class="page-head"
+          style="
+            display: block;
+            padding-top: 16px;
+            padding-bottom: 12px;
+            margin-bottom: 16px;
+          "
+        >
+          <h1>Music Memories</h1>
+          <p>
+            Save personal photos, videos, and notes linked to meaningful songs.
+          </p>
+          <a href="#" class="btn-p btn-block mt-2"
+            ><i class="bi bi-plus-lg"></i>Create New Memory</a
+          >
+        </div>
+        <div
+          class="d-flex justify-content-between align-items-center mb-3 pt-2"
+        >
+          <h2>Saved Memories Gallery</h2>
+          <span class="mono c-gold">3 SAVED</span>
+        </div>
+        <div
+          class="pb-3 mb-3 border-bottom"
+          style="border-color: var(--line) !important"
+        >
+          <div class="media mb-3" style="height: 180px"></div>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="mono muted">NOV 18, 2026</span
+            ><span class="tag c-gold">PHOTO</span>
+          </div>
+          <div class="d-flex align-items-center gap-3 my-2">
+            <span class="cv cv40 a"></span>
+            <div>
+              <div class="s-title" style="font-size: 16px">Vaseegara</div>
+              <div class="s-sub">Harris Jayaraj</div>
+            </div>
+          </div>
+          <p class="mb-3" style="font-size: 16px; line-height: 22px">
+            Harris Jayaraj melodies never get old. This track played right as
+            the rain started.
+          </p>
+          <div class="d-flex gap-2">
+            <a href="#" class="btn-p flex-grow-1">View Detail</a
+            ><a href="#" class="btn-s">Edit</a
+            ><a href="#" class="btn-s c-rose">Delete</a>
+          </div>
+        </div>
+        <div
+          class="pb-3 mb-3 border-bottom"
+          style="border-color: var(--line) !important"
+        >
+          <div class="media mb-3" style="height: 180px">
+            <span class="big-play" style="width: 48px; height: 48px"
+              ><i class="bi bi-play"></i
+            ></span>
+          </div>
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="mono muted">OCT 04, 2026</span
+            ><span class="tag c-gold">VIDEO</span>
+          </div>
+          <div class="d-flex align-items-center gap-3 my-2">
+            <span class="cv cv40 b"></span>
+            <div>
+              <div class="s-title" style="font-size: 16px">
+                Nenjukkul Peidhidum
+              </div>
+              <div class="s-sub">Harris Jayaraj</div>
+            </div>
+          </div>
+          <p class="mb-3" style="font-size: 16px; line-height: 22px">
+            Short clip from the rooftop acoustic session with friends.
+          </p>
+          <div class="d-flex gap-2">
+            <a href="#" class="btn-p flex-grow-1">View Detail</a
+            ><a href="#" class="btn-s">Edit</a
+            ><a href="#" class="btn-s c-rose">Delete</a>
+          </div>
+        </div>
+        <div
+          class="pb-3 mb-3 border-bottom"
+          style="border-color: var(--line) !important"
+        >
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="mono muted">SEP 12, 2026</span
+            ><span class="tag c-gold">TEXT NOTE</span>
+          </div>
+          <div class="d-flex align-items-center gap-3 my-2">
+            <span class="cv cv40 c"></span>
+            <div>
+              <div class="s-title" style="font-size: 16px">Munbe Vaa</div>
+              <div class="s-sub">A. R. Rahman</div>
+            </div>
+          </div>
+          <p class="mb-3" style="font-size: 16px; line-height: 22px">
+            First morning coffee in Kyoto while listening to this on repeat.
+          </p>
+          <div class="d-flex gap-2">
+            <a href="#" class="btn-p flex-grow-1">View Detail</a
+            ><a href="#" class="btn-s">Edit</a
+            ><a href="#" class="btn-s c-rose">Delete</a>
+          </div>
+        </div>
+      </div>
+    </main>
+    <footer class="player">
+      <div class="pbar-m d-lg-none"><i></i></div>
+      <div class="wrap pl-in">
+        <div
+          class="d-flex d-lg-none align-items-center justify-content-between w-100 pl-m"
+        >
+          <a href="song-details.html" class="pl-song"
+            ><span class="cv cv40"></span
+            ><span
+              ><span class="t d-block">Vaseegara</span
+              ><span class="a d-block">Harris Jayaraj</span></span
+            ></a
+          >
+          <div class="ctl">
+            <i class="bi bi-skip-start-fill"></i
+            ><span class="playbtn"><i class="bi bi-pause-fill"></i></span
+            ><i class="bi bi-skip-end-fill"></i>
+          </div>
+        </div>
+        <div class="pl-d pl-left align-items-center gap-2">
+          <a href="song-details.html" class="pl-song"
+            ><span class="cv cv48"></span
+            ><span
+              ><span class="t d-block">Vaseegara</span
+              ><span class="a d-block">Harris Jayaraj</span></span
+            ></a
+          >
+          <i class="bi bi-heart" style="font-size: 20px"></i>
+        </div>
+        <div class="pl-d pl-mid flex-column align-items-center gap-1">
+          <div class="ctl">
+            <i class="bi bi-shuffle sm"></i><i class="bi bi-skip-start-fill"></i
+            ><span class="playbtn"><i class="bi bi-pause-fill"></i></span
+            ><i class="bi bi-skip-end-fill"></i><i class="bi bi-repeat sm"></i>
+          </div>
+          <div class="d-flex align-items-center gap-2 w-100">
+            <span class="mono muted">1:24</span>
+            <div class="track flex-grow-1">
+              <i class="" style="width: 40%"></i>
+            </div>
+            <span class="mono muted">3:42</span>
+          </div>
+        </div>
+        <div class="pl-d pl-right align-items-center justify-content-end gap-2">
+          <i class="bi bi-volume-up" style="font-size: 18px"></i>
+          <div class="track" style="width: 80px">
+            <i class="" style="width: 75%"></i>
+          </div>
+          <a href="#" class="btn-s btn-sm2">Lyrics</a
+          ><a href="#" class="btn-s btn-sm2">Queue</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

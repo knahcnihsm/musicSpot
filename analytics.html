@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Analytics | MusicSpot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+<header class="topbar">
+  <input type="checkbox" id="menu-toggle" aria-hidden="true">
+  <div class="wrap bar">
+    <div class="d-flex align-items-center">
+      <a href="index.html" class="logo" aria-label="MusicSpot"><b><span style="color:#E5484D">M</span><span style="color:#F5A524">u</span><span style="color:#F1D54A">s</span><span style="color:#4CC38A">i</span><span style="color:#5B8DEF">c</span></b><i>Spot</i></a>
+      <nav class="nav-ms" aria-label="Primary"><a href="index.html">Dashboard</a><a href="analytics.html" class="active">Analytics</a><a href="my-music.html">My Music</a><a href="memories.html">Memories</a><a href="friends.html">Friends</a><a href="compatibility.html">Compatibility</a><a href="leaderboard.html">Leaderboard</a></nav>
+    </div>
+    <div class="tb-right">
+      <a href="#" class="mood"><i class="bi bi-emoji-smile"></i><span class="d-none d-lg-inline">Mood &amp; Emotion</span><span class="d-lg-none">Mood</span><i class="bi bi-chevron-down"></i></a>
+      <a href="#" class="bell" aria-label="Notifications"><i class="bi bi-bell"></i></a>
+      <a href="profile.html" class="user-pill"><span class="av"></span>@mohankumar</a>
+      <label for="menu-toggle" class="burger d-lg-none" aria-label="Menu"><i class="bi bi-list"></i></label>
+    </div>
+  </div>
+  <nav class="mobile-menu" aria-label="Mobile"><a href="index.html">Dashboard</a><a href="analytics.html" class="active">Analytics</a><a href="my-music.html">My Music</a><a href="memories.html">Memories</a><a href="friends.html">Friends</a><a href="compatibility.html">Compatibility</a><a href="leaderboard.html">Leaderboard</a><a href="profile.html">Profile &amp; Settings</a></nav>
+</header>
+<main class="wrap">
+<div class="d-none d-lg-block">
+<div class="page-head"><div><h1>Music Analytics</h1><p>Listening intelligence across songs, artists, genres, and historical trends.</p></div><div class="seg"><a href="#">Weekly</a><a href="#" class="on">Monthly</a><a href="#">Yearly</a></div></div>
+<div class="row statrow gx-4">
+  <div class="col-6 col-lg-3 stat"><div class="k">Total minutes</div><div class="v c-blue">2,538 min</div><div class="n c-blue">+8% vs last period</div></div><div class="col-6 col-lg-3 stat"><div class="k">Unique tracks</div><div class="v c-lav">142</div><div class="n ">34 new discoveries</div></div><div class="col-6 col-lg-3 stat"><div class="k">Repeat rate</div><div class="v ">28%</div><div class="n ">Top track: 142 plays</div></div><div class="col-6 col-lg-3 stat"><div class="k">Dominant mood</div><div class="v c-gold">Motivational</div><div class="n ">41% of sessions</div></div>
+</div>
+<div class="row gx-5 sec">
+  <div class="col-6"><div class="d-flex justify-content-between align-items-center mb-3"><h2>Weekly Listening Statistics</h2><span class="mono c-blue">Avg 52 min/day</span></div>
+    <div class="barchart"><i class="g" style="height:42%"></i><i class="g" style="height:62%"></i><i class="g" style="height:100%"></i><i class="" style="height:50%"></i><i class="s" style="height:74%"></i><i class="" style="height:87%"></i><i class="" style="height:63%"></i></div><div class="bar-labels"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div></div>
+  <div class="col-6"><div class="d-flex justify-content-between align-items-center"><h2>Most Listened Music Genres</h2><span class="mono muted">5 Genres</span></div><div class="s-sub mb-3">Share of total plays by genre</div>
+    <div class="genre"><div class="row1"><span>Tamil Melody</span><b class="c-sage">38%</b></div><div class="track h8"><i class="" style="width:38%"></i></div></div><div class="genre"><div class="row1"><span>2000s Tamil Evergreen</span><b class="c-blue">24%</b></div><div class="track h8"><i class="blue" style="width:24%"></i></div></div><div class="genre"><div class="row1"><span>Tamil Night Vibes</span><b class="c-blue">18%</b></div><div class="track h8"><i class="blue" style="width:18%"></i></div></div><div class="genre"><div class="row1"><span>Ilaiyaraaja Classics</span><b class="c-blue">12%</b></div><div class="track h8"><i class="blue" style="width:12%"></i></div></div><div class="genre"><div class="row1"><span>Hip-Hop</span><b class="c-gold">8%</b></div><div class="track h8"><i class="gold" style="width:8%"></i></div></div></div>
+</div>
+<div class="row gx-5 sec">
+  <div class="col-4"><h2 class="sec-t">Most Listened Songs</h2><div class="srow active"><div class="s-main"><span class="s-idx"><i class="bi bi-play-fill"></i></span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj • 142 plays</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:42</span><i class="bi bi-three-dots"></i></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Enamo Aedho</div><div class="s-sub">Yuvan Shankar Raja • 118 plays</div></div></div><div class="s-end"><span>2:55</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">3</span><span class="cv cv44 c"></span><div class="s-txt"><div class="s-title">Oru Kal Oru Kannadi</div><div class="s-sub">Yuvan Shankar Raja • 96 plays</div></div></div><div class="s-end"><span>4:08</span></div></div></div>
+  <div class="col-4"><h2 class="sec-t">Most Liked Songs</h2><div class="srow"><div class="s-main"><span class="s-idx">1</span><span class="cv cv44 c"></span><div class="s-txt"><div class="s-title">Munbe Vaa</div><div class="s-sub">A. R. Rahman</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:19</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:42</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">3</span><span class="cv cv44 b"></span><div class="s-txt"><div class="s-title">Kannazhaga</div><div class="s-sub">Anirudh Ravichander</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:42</span></div></div></div>
+  <div class="col-4"><h2 class="sec-t">Most Repeated Songs</h2><div class="srow"><div class="s-main"><span class="s-idx">1</span><span class="cv cv44 b"></span><div class="s-txt"><div class="s-title">Nenjukkul Peidhidum</div><div class="s-sub">Harris Jayaraj • 19x / wk</div></div></div><div class="s-end"><span>4:08</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj • 14x / wk</div></div></div><div class="s-end"><span>3:42</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">3</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Enamo Aedho</div><div class="s-sub">Yuvan Shankar Raja • 11x / wk</div></div></div><div class="s-end"><span>2:55</span></div></div></div>
+</div>
+<div class="row gx-5 sec">
+  <div class="col-4"><h2 class="sec-t">Most Listened Artists</h2>
+    <div class="line-row"><span class="s-title" style="font-size:14px">1. Harris Jayaraj</span><span class="mono c-blue">312 plays</span></div>
+    <div class="line-row"><span class="s-title" style="font-size:14px">2. A. R. Rahman</span><span class="mono c-blue">245 plays</span></div>
+    <div class="line-row"><span class="s-title" style="font-size:14px">3. Yuvan Shankar Raja</span><span class="mono c-blue">198 plays</span></div>
+    <div class="line-row"><span class="s-title" style="font-size:14px">4. Anirudh Ravichander</span><span class="mono c-blue">164 plays</span></div></div>
+  <div class="col-8"><div class="d-flex justify-content-between align-items-center sec-t"><h2>Recently Played Songs</h2><span class="mono muted">LIVE HISTORY</span></div>
+    <div class="srow active"><div class="s-main"><span class="s-idx"><i class="bi bi-play-fill"></i></span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj • Tamil Melody • 14m ago</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:42</span><i class="bi bi-three-dots"></i></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 b"></span><div class="s-txt"><div class="s-title">Nenjukkul Peidhidum</div><div class="s-sub">Harris Jayaraj • Tamil Night Vibes • 1h ago</div></div></div><div class="s-end"><span>4:08</span></div></div></div>
+</div>
+<div class="row gx-5 sec">
+  <div class="col-6"><div class="d-flex justify-content-between align-items-center sec-t"><h2>Previous Years’ Favourite Songs</h2><span class="tag">2025</span></div>
+    <div class="srow"><div class="s-main"><span class="s-idx">1</span><span class="cv cv44 c"></span><div class="s-txt"><div class="s-title">Suttum Vizhi</div><div class="s-sub">Harris Jayaraj • 2025 Top #1</div></div></div><div class="s-end"><span>4:12</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Uyirin Uyire</div><div class="s-sub">Harris Jayaraj • 2024 Top #1</div></div></div><div class="s-end"><span>4:34</span></div></div></div>
+  <div class="col-6"><h2 class="sec-t">Most Played Songs of the Year (2026)</h2>
+    <div class="srow active"><div class="s-main"><span class="s-idx"><i class="bi bi-play-fill"></i></span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj • 412 plays</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:42</span><i class="bi bi-three-dots"></i></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Enamo Aedho</div><div class="s-sub">Yuvan Shankar Raja • 359 plays</div></div></div><div class="s-end"><span>2:55</span></div></div></div>
+</div>
+</div><div class="d-lg-none">
+<div class="page-head" style="display:block;padding-top:16px;padding-bottom:12px;margin-bottom:16px"><h1>Music Analytics</h1><p>Track your listening behaviour, top tracks, genres, and yearly milestones.</p></div>
+<div class="seg sec"><a href="#">Weekly</a><a href="#" class="on">Monthly</a><a href="#">Yearly</a></div>
+<div class="row sec g-3"><div class="col-6 stat"><div class="k mono" style="font-weight:500">LISTENING TIME</div><div class="v c-blue">18h 42m</div><div class="n c-blue">+12% vs prior</div></div><div class="col-6 stat"><div class="k mono" style="font-weight:500">TRACKS PLAYED</div><div class="v c-lav">312</div><div class="n">Top: Indie Elec.</div></div></div>
+<div class="sec"><h2 class="sec-t">Most Listened Songs</h2><div class="srow active"><div class="s-main"><span class="s-idx"><i class="bi bi-play-fill"></i></span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj • 64 plays</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:42</span><i class="bi bi-three-dots"></i></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 b"></span><div class="s-txt"><div class="s-title">Nenjukkul Peidhidum</div><div class="s-sub">Harris Jayaraj • 51 plays</div></div></div><div class="s-end"><span>4:08</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">3</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Enamo Aedho</div><div class="s-sub">Yuvan Shankar Raja • 43 plays</div></div></div><div class="s-end"><span>2:55</span></div></div></div>
+<div class="sec"><h2 class="sec-t">Most Liked Songs</h2><div class="srow"><div class="s-main"><span class="s-idx">1</span><span class="cv cv44 c"></span><div class="s-txt"><div class="s-title">Munbe Vaa</div><div class="s-sub">A. R. Rahman</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:19</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Oru Kal Oru Kannadi</div><div class="s-sub">Yuvan Shankar Raja</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>4:08</span></div></div></div>
+<div class="sec"><h2 class="sec-t">Most Repeated Songs</h2><div class="srow"><div class="s-main"><span class="s-idx">1</span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj • 14x loop</div></div></div><div class="s-end"><span>3:42</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Enamo Aedho</div><div class="s-sub">Yuvan Shankar Raja • 9x loop</div></div></div><div class="s-end"><span>2:55</span></div></div></div>
+<div class="sec"><h2 class="sec-t">Recently Played Songs</h2><div class="srow"><div class="s-main"><span class="s-idx">1</span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj • 12m ago</div></div></div><div class="s-end"><span>3:42</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 c"></span><div class="s-txt"><div class="s-title">Munbe Vaa</div><div class="s-sub">A. R. Rahman • 48m ago</div></div></div><div class="s-end"><span>3:19</span></div></div></div>
+<div class="sec"><h2 class="sec-t">Most Listened Artists</h2>
+  <div class="hscroll text-center">
+    <div style="width:110px;flex:none"><span class="cv cv80 round d-inline-block a"></span><div class="s-title mt-2" style="font-size:15px">Harris Jayaraj</div><div class="mono c-blue">6.2 hrs</div></div>
+    <div style="width:110px;flex:none"><span class="cv cv80 round d-inline-block c"></span><div class="s-title mt-2" style="font-size:15px">A. R. Rahman</div><div class="mono c-blue">4.8 hrs</div></div>
+    <div style="width:110px;flex:none"><span class="cv cv80 round d-inline-block d"></span><div class="s-title mt-2" style="font-size:15px">Yuvan Shankar Raja</div><div class="mono c-blue">3.5 hrs</div></div>
+  </div></div>
+<div class="sec"><h2 class="sec-t">Most Listened Music Genres</h2><div class="genre"><div class="row1"><span>Tamil Melody</span><b class="c-sage">42%</b></div><div class="track h8"><i class="" style="width:42%"></i></div></div><div class="genre"><div class="row1"><span>Tamil Romantic</span><b class="c-blue">28%</b></div><div class="track h8"><i class="blue" style="width:28%"></i></div></div><div class="genre"><div class="row1"><span>Tamil Feel Good</span><b class="c-blue">18%</b></div><div class="track h8"><i class="blue" style="width:18%"></i></div></div><div class="genre"><div class="row1"><span>A. R. Rahman Classics</span><b class="c-blue">12%</b></div><div class="track h8"><i class="blue" style="width:12%"></i></div></div></div>
+<div class="sec"><div class="d-flex justify-content-between align-items-center sec-t"><h2>Listening History</h2><span class="mono muted">HRS / DAY</span></div>
+  <div class="barchart"><i class="g" style="height:52%"></i><i class="g" style="height:78%"></i><i class="g" style="height:60%"></i><i class="" style="height:95%"></i><i class="s" style="height:85%"></i><i class="" style="height:92%"></i><i class="" style="height:68%"></i></div><div class="bar-labels"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div></div>
+<div class="sec"><h2 class="sec-t">Previous Years’ Favourite Songs</h2><div class="srow"><div class="s-main"><span class="s-idx">1</span><span class="cv cv44 c"></span><div class="s-txt"><div class="s-title">Suttum Vizhi</div><div class="s-sub">Harris Jayaraj • 2025 Top #1 • 412 plays</div></div></div><div class="s-end"><span>4:12</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Uyirin Uyire</div><div class="s-sub">Harris Jayaraj • 2024 Top #1 • 368 plays</div></div></div><div class="s-end"><span>4:34</span></div></div></div>
+<div class="sec"><h2 class="sec-t">Most Played Songs of the Year</h2>
+  <div class="d-flex justify-content-between align-items-center"><div><div class="mono c-lav" style="letter-spacing:.5px">#1 SONG OF 2026</div><div class="h1" style="font-size:24px;line-height:32px">Vaseegara</div><div class="s-sub">Harris Jayaraj</div></div><div class="text-end"><div class="h1 c-blue" style="font-size:24px">528</div><div class="mono muted">PLAYS</div></div></div></div>
+</div>
+</main>
+<footer class="player">
+  <div class="pbar-m d-lg-none"><i></i></div>
+  <div class="wrap pl-in">
+    <div class="d-flex d-lg-none align-items-center justify-content-between w-100 pl-m">
+      <a href="song-details.html" class="pl-song"><span class="cv cv40"></span><span><span class="t d-block">Vaseegara</span><span class="a d-block">Harris Jayaraj</span></span></a>
+      <div class="ctl"><i class="bi bi-skip-start-fill"></i><span class="playbtn"><i class="bi bi-pause-fill"></i></span><i class="bi bi-skip-end-fill"></i></div>
+    </div>
+    <div class="pl-d pl-left align-items-center gap-2">
+      <a href="song-details.html" class="pl-song"><span class="cv cv48"></span><span><span class="t d-block">Vaseegara</span><span class="a d-block">Harris Jayaraj</span></span></a>
+      <i class="bi bi-heart" style="font-size:20px"></i>
+    </div>
+    <div class="pl-d pl-mid flex-column align-items-center gap-1">
+      <div class="ctl"><i class="bi bi-shuffle sm"></i><i class="bi bi-skip-start-fill"></i><span class="playbtn"><i class="bi bi-pause-fill"></i></span><i class="bi bi-skip-end-fill"></i><i class="bi bi-repeat sm"></i></div>
+      <div class="d-flex align-items-center gap-2 w-100"><span class="mono muted">1:24</span><div class="track flex-grow-1"><i class="blue" style="width:40%"></i></div><span class="mono muted">3:42</span></div>
+    </div>
+    <div class="pl-d pl-right align-items-center justify-content-end gap-2">
+      <i class="bi bi-volume-up" style="font-size:18px"></i>
+      <div class="track" style="width:80px"><i class="blue" style="width:75%"></i></div>
+      <a href="#" class="btn-s btn-sm2">Lyrics</a><a href="#" class="btn-s btn-sm2">Queue</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

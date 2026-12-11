@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Compatibility | MusicSpot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="assets/css/style.css" rel="stylesheet">
+</head>
+<body>
+<header class="topbar">
+  <input type="checkbox" id="menu-toggle" aria-hidden="true">
+  <div class="wrap bar">
+    <div class="d-flex align-items-center">
+      <a href="index.html" class="logo" aria-label="MusicSpot"><b><span style="color:#E5484D">M</span><span style="color:#F5A524">u</span><span style="color:#F1D54A">s</span><span style="color:#4CC38A">i</span><span style="color:#5B8DEF">c</span></b><i>Spot</i></a>
+      <nav class="nav-ms" aria-label="Primary"><a href="index.html">Dashboard</a><a href="analytics.html">Analytics</a><a href="my-music.html">My Music</a><a href="memories.html">Memories</a><a href="friends.html">Friends</a><a href="compatibility.html" class="active">Compatibility</a><a href="leaderboard.html">Leaderboard</a></nav>
+    </div>
+    <div class="tb-right">
+      <a href="#" class="mood"><i class="bi bi-emoji-smile"></i><span class="d-none d-lg-inline">Mood &amp; Emotion</span><span class="d-lg-none">Mood</span><i class="bi bi-chevron-down"></i></a>
+      <a href="#" class="bell" aria-label="Notifications"><i class="bi bi-bell"></i></a>
+      <a href="profile.html" class="user-pill"><span class="av"></span>@mohankumar</a>
+      <label for="menu-toggle" class="burger d-lg-none" aria-label="Menu"><i class="bi bi-list"></i></label>
+    </div>
+  </div>
+  <nav class="mobile-menu" aria-label="Mobile"><a href="index.html">Dashboard</a><a href="analytics.html">Analytics</a><a href="my-music.html">My Music</a><a href="memories.html">Memories</a><a href="friends.html">Friends</a><a href="compatibility.html" class="active">Compatibility</a><a href="leaderboard.html">Leaderboard</a><a href="profile.html">Profile &amp; Settings</a></nav>
+</header>
+<main class="wrap">
+<div class="d-none d-lg-block">
+<div class="page-head"><div><h1>Music Compatibility</h1><p>Compare listening tastes, shared artists, and genre overlap with a friend.</p></div><div class="d-flex gap-2 align-items-center"><select class="inp" style="width:238px" aria-label="Compare with"><option>Compare with: AKASH J</option><option>Compare with: ABDUL BASHITH M</option><option>Compare with: MONISH G</option></select><a href="#" class="btn-s">Generate Comparison Report</a><a href="#" class="btn-p">Share Score</a></div></div>
+<div class="row sec pb-4 border-bottom align-items-center" style="border-color:var(--line)!important">
+  <div class="col-4 d-flex align-items-center gap-3"><span class="av l58 sage" style="width:58px;height:58px">MK</span><div><div class="h2" style="font-size:20px">@mohankumar</div><div class="s-sub c-sage">Top: Tamil Melody • 684 plays</div></div></div>
+  <div class="col-4 text-center border-start border-end px-4" style="border-color:var(--line)!important"><div class="mono muted" style="letter-spacing:.5px">TASTE OVERLAP SCORE</div><div class="h1">84%</div><div class="track h8 my-2"><i style="width:84%"></i></div><div class="s-sub">Calculated strictly from music preference similarities (shared songs, artists, and genre weights), not psychological compatibility.</div></div>
+  <div class="col-4 d-flex align-items-center justify-content-end gap-3 text-end"><div><div class="h2" style="font-size:20px">AKASH J</div><div class="s-sub c-lav">Top: Tamil Melody • 712 plays</div></div><span class="av l58 sage" style="width:58px;height:58px">AJ</span></div>
+</div>
+<div class="row gx-5 sec">
+  <div class="col-6"><div class="d-flex justify-content-between align-items-center mb-3"><h2>Genre Comparison</h2><span class="mono muted"><span class="c-sage">■</span> You <span class="c-blue ms-2">■</span> AKASH J</span></div><div class="genre"><div class="row1"><span>Tamil Melody</span><b class="muted">You 38% / AKASH J 42%</b></div><div class="d-flex gap-2"><div class="track h8 flex-fill"><i style="width:100%"></i></div><div class="track h8 flex-fill"><i style="width:100%"></i></div></div></div><div class="genre"><div class="row1"><span>2000s Tamil Evergreen</span><b class="muted">You 24% / AKASH J 19%</b></div><div class="d-flex gap-2"><div class="track h8 flex-fill"><i style="width:75%"></i></div><div class="track h8 flex-fill"><i style="width:67%"></i></div></div></div><div class="genre"><div class="row1"><span>Tamil Night Vibes</span><b class="muted">You 18% / AKASH J 22%</b></div><div class="d-flex gap-2"><div class="track h8 flex-fill"><i style="width:50%"></i></div><div class="track h8 flex-fill"><i style="width:60%"></i></div></div></div></div>
+  <div class="col-6"><div class="d-flex justify-content-between align-items-center mb-3"><h2>Listening History Comparison</h2><span class="mono muted">Last 6 Months</span></div><svg viewBox="0 0 560 150" class="w-100" role="img" aria-label="Listening history comparison, last 6 months" preserveAspectRatio="none" style="height:150px">
+<polyline fill="none" stroke="#8FA9C4" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="115,115 200,95 285,72 335,86 385,58 430,68"/>
+<polyline fill="none" stroke="#B1A2C7" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round" points="115,98 160,102 210,82 285,78 335,70 385,62 430,52"/></svg><div class="border-top pt-3 mono muted" style="border-color:var(--line)!important"><span class="c-blue">—</span> @mohankumar <span class="c-lav ms-3">---</span> AKASH J</div></div>
+</div>
+<div class="row gx-5 sec pt-4 border-top" style="border-color:var(--line)!important">
+  <div class="col-6"><h2 class="sec-t">Common Favourite Songs (12)</h2><div class="srow active"><div class="s-main"><span class="s-idx"><i class="bi bi-play-fill"></i></span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj • Both Liked</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:42</span><i class="bi bi-three-dots"></i></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 b"></span><div class="s-txt"><div class="s-title">Nenjukkul Peidhidum</div><div class="s-sub">Harris Jayaraj • Both Top 10</div></div></div><div class="s-end"><span>4:08</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">3</span><span class="cv cv44 d"></span><div class="s-txt"><div class="s-title">Enamo Aedho</div><div class="s-sub">Yuvan Shankar Raja • Both Liked</div></div></div><div class="s-end"><span>2:55</span></div></div></div>
+  <div class="col-6"><h2 class="sec-t">Common Favourite Artists (5)</h2><div class="row text-center pt-4 g-3">
+    <div class="col-4"><div class="s-title" style="overflow:visible">Harris Jayaraj</div><div class="mono c-lav">96% match</div></div><div class="col-4"><div class="s-title" style="overflow:visible">A. R. Rahman</div><div class="mono c-lav">88% match</div></div><div class="col-4"><div class="s-title" style="overflow:visible">Yuvan Shankar Raja</div><div class="mono c-lav">81% match</div></div></div></div>
+</div></div><div class="d-lg-none">
+<div class="page-head" style="display:block;padding-top:16px;padding-bottom:12px;margin-bottom:16px"><h1>Music Compatibility</h1><p>Compare your listening taste, shared artists, and genres with a friend.</p></div>
+<div class="sec"><h2 class="sec-t">Select Friend</h2><div class="field mb-2"><i class="bi bi-search"></i><input type="search" placeholder="Search friend by username..." aria-label="Search friend"></div>
+  <div class="hscroll"><div class="text-center rounded-3 p-3 " style="width:128px;flex:none;background:var(--s2);"><span class="av l40 sage">AJ</span><div class="s-title mt-2" style="font-size:16px;overflow:visible;line-height:20px">AKASH J</div><div class="mono muted" style="font-size:11px">84% Match</div></div><div class="text-center rounded-3 p-3 " style="width:128px;flex:none;"><span class="av l40 ">AB</span><div class="s-title mt-2" style="font-size:16px;overflow:visible;line-height:20px">ABDUL BASHITH M</div><div class="mono muted" style="font-size:11px">72% Match</div></div><div class="text-center rounded-3 p-3 " style="width:128px;flex:none;"><span class="av l40 lav">MG</span><div class="s-title mt-2" style="font-size:16px;overflow:visible;line-height:20px">MONISH G</div><div class="mono muted" style="font-size:11px">65% Match</div></div></div></div>
+<div class="text-center py-3 border-top border-bottom sec" style="border-color:var(--line)!important"><i class="bi bi-arrow-left-right c-lav"></i> <span class="av l40 sage">AJ</span><div class="mono muted mt-2" style="letter-spacing:.5px">COMPATIBILITY WITH AKASH J</div><div class="h1" style="font-size:32px">84%</div><div class="track h8 my-2"><i style="width:84%"></i></div><div class="muted">Simulated Tamil music taste overlap across Harris Jayaraj melodies and 2000s classics.</div></div>
+<div class="sec"><h2 class="sec-t">Common Favourite Songs</h2><div class="srow active"><div class="s-main"><span class="s-idx"><i class="bi bi-play-fill"></i></span><span class="cv cv44 a"></span><div class="s-txt"><div class="s-title">Vaseegara</div><div class="s-sub">Harris Jayaraj • Both Liked</div></div></div><div class="s-end"><i class="bi bi-check-circle-fill liked"></i><span>3:42</span><i class="bi bi-three-dots"></i></div></div><div class="srow"><div class="s-main"><span class="s-idx">2</span><span class="cv cv44 b"></span><div class="s-txt"><div class="s-title">Nenjukkul Peidhidum</div><div class="s-sub">Harris Jayaraj • Both Top 10</div></div></div><div class="s-end"><span>4:08</span></div></div><div class="srow"><div class="s-main"><span class="s-idx">3</span><span class="cv cv44 c"></span><div class="s-txt"><div class="s-title">Munbe Vaa</div><div class="s-sub">A. R. Rahman • Both Liked</div></div></div><div class="s-end"><span>3:19</span></div></div></div>
+<div class="sec"><h2 class="sec-t">Common Favourite Artists</h2><div class="line-row"><span class="s-title">Harris Jayaraj</span><span class="mono c-lav">96% overlap</span></div><div class="line-row"><span class="s-title">A. R. Rahman</span><span class="mono c-lav">81% overlap</span></div></div>
+<div class="sec border-top pt-3" style="border-color:var(--line)!important"><div class="d-flex justify-content-between align-items-center sec-t"><h2>Genre Comparison</h2><span class="mono c-lav">YOU / FRIEND</span></div>
+  <div class="genre"><div class="row1"><span>Tamil Melody (42% / 48%)</span></div><div class="track h8 mb-1"><i style="width:42%"></i></div><div class="track h8"><i class="blue" style="width:48%"></i></div></div>
+  <div class="genre"><div class="row1"><span>Tamil Romantic (28% / 24%)</span></div><div class="track h8 mb-1"><i style="width:28%"></i></div><div class="track h8"><i class="blue" style="width:24%"></i></div></div></div>
+<div class="sec border-top pt-3" style="border-color:var(--line)!important"><div class="d-flex justify-content-between align-items-baseline sec-t"><h2 style="font-size:19px">Listening History Comparison</h2><span class="mono muted" style="font-size:10px">WEEKLY HRS</span></div><div class="d-flex border-bottom" style="border-color:var(--line)!important"><div class="d-flex align-items-end gap-1" style="flex:1;justify-content:center;height:100px"><i style="width:14px;height:55%;background:var(--sage);border-radius:6px 6px 0 0"></i><i style="width:14px;height:65%;background:var(--blue);border-radius:6px 6px 0 0"></i></div><div class="d-flex align-items-end gap-1" style="flex:1;justify-content:center;height:100px"><i style="width:14px;height:100%;background:var(--sage);border-radius:6px 6px 0 0"></i><i style="width:14px;height:90%;background:var(--blue);border-radius:6px 6px 0 0"></i></div><div class="d-flex align-items-end gap-1" style="flex:1;justify-content:center;height:100px"><i style="width:14px;height:45%;background:var(--sage);border-radius:6px 6px 0 0"></i><i style="width:14px;height:60%;background:var(--blue);border-radius:6px 6px 0 0"></i></div><div class="d-flex align-items-end gap-1" style="flex:1;justify-content:center;height:100px"><i style="width:14px;height:100%;background:var(--sage);border-radius:6px 6px 0 0"></i><i style="width:14px;height:80%;background:var(--blue);border-radius:6px 6px 0 0"></i></div></div><div class="d-flex mono muted mt-1"><span class="flex-fill">WK 1</span><span class="flex-fill text-center">WK 2</span><span class="flex-fill text-center">WK 3</span><span class="flex-fill text-end">WK 4</span></div></div>
+<a href="#" class="btn-p btn-block mb-2">Generate Comparison Report</a><a href="#" class="btn-s btn-block sec">Share Compatibility Score</a>
+</div>
+</main>
+<footer class="player">
+  <div class="pbar-m d-lg-none"><i></i></div>
+  <div class="wrap pl-in">
+    <div class="d-flex d-lg-none align-items-center justify-content-between w-100 pl-m">
+      <a href="song-details.html" class="pl-song"><span class="cv cv40"></span><span><span class="t d-block">Vaseegara</span><span class="a d-block">Harris Jayaraj</span></span></a>
+      <div class="ctl"><i class="bi bi-skip-start-fill"></i><span class="playbtn"><i class="bi bi-pause-fill"></i></span><i class="bi bi-skip-end-fill"></i></div>
+    </div>
+    <div class="pl-d pl-left align-items-center gap-2">
+      <a href="song-details.html" class="pl-song"><span class="cv cv48"></span><span><span class="t d-block">Vaseegara</span><span class="a d-block">Harris Jayaraj</span></span></a>
+      <i class="bi bi-heart" style="font-size:20px"></i>
+    </div>
+    <div class="pl-d pl-mid flex-column align-items-center gap-1">
+      <div class="ctl"><i class="bi bi-shuffle sm"></i><i class="bi bi-skip-start-fill"></i><span class="playbtn"><i class="bi bi-pause-fill"></i></span><i class="bi bi-skip-end-fill"></i><i class="bi bi-repeat sm"></i></div>
+      <div class="d-flex align-items-center gap-2 w-100"><span class="mono muted">1:24</span><div class="track flex-grow-1"><i class="" style="width:40%"></i></div><span class="mono muted">3:42</span></div>
+    </div>
+    <div class="pl-d pl-right align-items-center justify-content-end gap-2">
+      <i class="bi bi-volume-up" style="font-size:18px"></i>
+      <div class="track" style="width:80px"><i class="" style="width:75%"></i></div>
+      <a href="#" class="btn-s btn-sm2">Lyrics</a><a href="#" class="btn-s btn-sm2">Queue</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
