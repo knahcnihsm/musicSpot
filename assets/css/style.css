@@ -1,4 +1,4 @@
-/* MusicSpot – Midnight Editorial (Bootstrap 5 + custom). No JavaScript used. */
+/* MusicSpot – Midnight Editorial (Bootstrap 5 + custom). Behaviour lives in assets/js/main.js */
 :root{
   --bg:#101216;--s1:#191D23;--s2:#222831;--s3:#282F38;--line:#30363D;
   --tx:#F1F0EB;--mut:#A6ABB2;--mut2:#777F89;
@@ -194,3 +194,12 @@ textarea.inp{height:auto;min-height:60px;resize:vertical}
   .stat .v{font-size:24px}
 }
 @media (min-width:992px) and (max-width:1199px){.wrap{padding:0 32px}}
+
+/* ---------- JS components (toast, modal, dropdown) ---------- */
+.ms-toast{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 16px;border-radius:10px;font:600 13px/18px 'Inter',sans-serif;z-index:90;display:none}
+.ms-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
+.ms-md{width:100%;max-width:420px;padding:20px}
+.ms-menu{position:absolute;z-index:70;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:6px;min-width:200px}
+.ms-menu a{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-radius:8px;color:var(--tx)}
+.ms-menu a:hover,.ms-menu a.on{background:var(--s2)}
+.ms-hide{display:none!important}
