@@ -336,6 +336,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
       end.appendChild(dur);
       end.appendChild(playBtn);
+      if (window.musicSpotMenu && typeof window.musicSpotMenu.createButton === 'function') {
+        end.appendChild(window.musicSpotMenu.createButton(song));
+      }
 
       if (pl.is_owner) {
         var rmBtn = document.createElement('button');
@@ -915,6 +918,9 @@ document.addEventListener('DOMContentLoaded', function () {
       end.appendChild(unlikeBtn);
       row.appendChild(main);
       row.appendChild(end);
+      if (window.musicSpotMenu && typeof window.musicSpotMenu.createButton === 'function') {
+        end.appendChild(window.musicSpotMenu.createButton(song));
+      }
       row.addEventListener('click', function () {
         playViaFooter(song, likedSongs);
       });

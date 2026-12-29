@@ -281,8 +281,8 @@
       });
   }
 
-  // Add one or up to 50 songs to the shared room queue
-  function queueAdd(songIds) {
+  // Add one or up to 50 songs to the shared room queue (position: 'end' or 'first')
+  function queueAdd(songIds, position) {
     if (!state.inRoom || !state.room || !state.room.code) return Promise.resolve(null);
     var arr = Array.isArray(songIds) ? songIds : [songIds];
     var clean = [];
@@ -295,6 +295,9 @@
     var body = new URLSearchParams();
     body.append('action', 'queue_add');
     body.append('code', state.room.code);
+    if (position === 'first') {
+      body.append('position', 'first');
+    }
     clean.forEach(function (sid) { body.append('song_ids[]', String(sid)); });
 
     return fetch('api/rooms.php', {

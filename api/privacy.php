@@ -9,16 +9,10 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['ok' => false, 'error' => 'POST request required.']);
-    exit;
-}
-
 require_once __DIR__ . '/../config/db.php';
 
 $me = (int) $_SESSION['user_id'];
-$action = strtolower(trim((string) ($_POST['action'] ?? '')));
+$action = strtolower(trim((string) ($_REQUEST['action'] ?? '')));
 
 // Helper to send JSON and stop
 function sendJson(array $data, int $status = 200): void
@@ -26,6 +20,27 @@ function sendJson(array $data, int $status = 200): void
     http_response_code($status);
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
+}
+
+// Read-only GET: return IDs of songs hidden by the logged-in user (for 3-dot menu label)
+if ($action === 'hidden_ids') {
+    $ids = [];
+    $tblCheck = $conn->query("SHOW TABLES LIKE 'hidden_songs'");
+    if ($tblCheck && $tblCheck->num_rows > 0) {
+        $stmt = $conn->prepare('SELECT song_id FROM hidden_songs WHERE user_id = ?');
+        $stmt->bind_param('i', $me);
+        $stmt->execute();
+        $res = $stmt->get_result();
+        while ($row = $res->fetch_assoc()) {
+            $ids[] = (int) $row['song_id'];
+        }
+        $stmt->close();
+    }
+    sendJson(['ok' => true, 'hidden_ids' => $ids]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    sendJson(['ok' => false, 'error' => 'POST request required.'], 405);
 }
 
 // ------------------------------------------------------------------

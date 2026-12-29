@@ -6,6 +6,8 @@ document.addEventListener('DOMContentLoaded', function () {
   // Keys used to save player state in localStorage
   var STORAGE_KEY = 'musicspot_player_state';
   var CUSTOM_QUEUE_KEY = 'musicspot_custom_queue';
+  var currentUserId = (document.body && document.body.getAttribute('data-user-id')) || '0';
+  var PERSONAL_QUEUE_KEY = 'musicspot_personal_queue_' + currentUserId;
 
   // Desktop and mobile elements from includes/footer.php
   var dCover = document.getElementById('pl-d-cover');
@@ -83,6 +85,31 @@ document.addEventListener('DOMContentLoaded', function () {
   var librarySongs = null;
   var libraryPromise = null;
   var shufflePlayedIds = [];
+  var upNextQueue = []; // Personal Up Next queue (per user ID in localStorage)
+
+  // Load/save personal Up Next queue per user ID
+  function loadPersonalQueue() {
+    try {
+      var raw = localStorage.getItem(PERSONAL_QUEUE_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function savePersonalQueue() {
+    try {
+      localStorage.setItem(PERSONAL_QUEUE_KEY, JSON.stringify(upNextQueue));
+    } catch (e) {
+      // Ignore storage errors
+    }
+    window.dispatchEvent(new CustomEvent('musicspot:queue-changed', {
+      detail: { queue: upNextQueue.slice() }
+    }));
+  }
+
+  upNextQueue = loadPersonalQueue();
   // Optional callbacks set ONLY while inside a Group Listening room (null everywhere else)
   var roomHandler = null;
   var roomQueueHandler = null;
@@ -351,9 +378,14 @@ document.addEventListener('DOMContentLoaded', function () {
       dDuration.textContent = formatTime(song.duration);
     }
     var detailsUrl = 'song-details.php?id=' + encodeURIComponent(song.id);
-    if (dDetails) dDetails.setAttribute('href', detailsUrl);
+    // Keep Back button intact on song-details.php even when the footer song changes
+    if (dDetails && dDetails.getAttribute('data-mode') !== 'back') {
+      dDetails.setAttribute('href', detailsUrl);
+    }
     if (dSongLink) dSongLink.setAttribute('href', detailsUrl);
-    if (mDetails) mDetails.setAttribute('href', detailsUrl);
+    if (mDetails && mDetails.getAttribute('data-mode') !== 'back') {
+      mDetails.setAttribute('href', detailsUrl);
+    }
     if (mSongLink) mSongLink.setAttribute('href', detailsUrl);
     updateHeartUI(false);
     highlightActiveRow();
@@ -604,6 +636,16 @@ document.addEventListener('DOMContentLoaded', function () {
       audio.currentTime = 0;
       audio.play().catch(function () {});
       return;
+    }
+
+    // Play songs from the personal Up Next queue FIRST (remove each as it plays)
+    if (upNextQueue.length > 0) {
+      var nextQueued = upNextQueue.shift();
+      savePersonalQueue();
+      if (nextQueued) {
+        loadSong(nextQueued, true, 0, true);
+        return;
+      }
     }
 
     // If using the full library queue and it hasn't loaded on this page yet, fetch it first
@@ -870,6 +912,9 @@ document.addEventListener('DOMContentLoaded', function () {
 
       end.appendChild(dur);
       end.appendChild(playBtn);
+      if (window.musicSpotMenu && typeof window.musicSpotMenu.createButton === 'function') {
+        end.appendChild(window.musicSpotMenu.createButton(song));
+      }
       row.appendChild(main);
       row.appendChild(end);
       searchResults.appendChild(row);
@@ -1039,12 +1084,248 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
   bindComingSoon(dLyrics);
-  bindComingSoon(dQueue);
 
-  // Gracefully handle Song Details links when no song is selected yet
+  // ------------------------------------------------------------------
+  // Footer Queue Popup (shows personal queue, or room queue in a room)
+  // ------------------------------------------------------------------
+  var queuePopupEl = null;
+
+  function isRoomActive() {
+    return Boolean(window.musicSpotRoom && typeof window.musicSpotRoom.isActive === 'function' && window.musicSpotRoom.isActive());
+  }
+
+  function closeQueuePopup() {
+    if (queuePopupEl) queuePopupEl.classList.add('d-none');
+  }
+
+  function makeQueueRow(song, coverUrl, titleText, artistText, onPlay, onRemove) {
+    var row = document.createElement('div');
+    row.className = 'pl-queue-row';
+
+    var left = document.createElement('button');
+    left.type = 'button';
+    left.className = 'pl-queue-main';
+    var cv = document.createElement('span');
+    cv.className = coverUrl ? 'cv cv40 flex-shrink-0' : 'cv cv40 a flex-shrink-0';
+    if (coverUrl) {
+      cv.style.backgroundImage = 'url("' + coverUrl.replace(/"/g, '\\"') + '")';
+      cv.style.backgroundSize = 'cover';
+      cv.style.backgroundPosition = 'center';
+    }
+    var txt = document.createElement('div');
+    txt.style.minWidth = '0';
+    txt.style.flex = '1';
+    var t = document.createElement('div');
+    t.className = 's-title text-truncate';
+    t.style.fontSize = '13px';
+    t.textContent = titleText || '';
+    var a = document.createElement('div');
+    a.className = 's-sub text-truncate';
+    a.textContent = artistText || '';
+    txt.appendChild(t);
+    txt.appendChild(a);
+    left.appendChild(cv);
+    left.appendChild(txt);
+    if (typeof onPlay === 'function') {
+      left.addEventListener('click', onPlay);
+    }
+    row.appendChild(left);
+
+    if (typeof onRemove === 'function') {
+      var rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'pl-queue-remove';
+      rm.setAttribute('aria-label', 'Remove from queue');
+      rm.textContent = '\u2715';
+      rm.addEventListener('click', function (e) {
+        e.stopPropagation();
+        onRemove();
+      });
+      row.appendChild(rm);
+    }
+    return row;
+  }
+
+  function renderQueuePopup() {
+    if (!queuePopupEl || queuePopupEl.classList.contains('d-none')) return;
+    queuePopupEl.textContent = '';
+
+    var inRoom = isRoomActive();
+    var roomState = inRoom ? window.musicSpotRoom.getState() : null;
+    var activeSong = inRoom
+      ? (roomState && roomState.playback ? roomState.playback.song : null)
+      : currentSong;
+    queuePopupEl.setAttribute('data-now-id', activeSong ? String(activeSong.id) : '0');
+    var list = inRoom
+      ? (roomState && Array.isArray(roomState.queue) ? roomState.queue : [])
+      : upNextQueue;
+
+    // Header
+    var head = document.createElement('div');
+    head.className = 'd-flex align-items-center justify-content-between pb-2 mb-2 border-bottom';
+    head.style.borderColor = 'var(--line)';
+    var heading = document.createElement('div');
+    heading.className = 'fw-semibold';
+    heading.style.fontSize = '14px';
+    heading.textContent = inRoom ? 'Room Queue' : 'Queue';
+    head.appendChild(heading);
+
+    if (!inRoom && list.length > 0) {
+      var clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'notif-mark-all';
+      clearBtn.textContent = 'Clear';
+      clearBtn.addEventListener('click', function () {
+        upNextQueue = [];
+        savePersonalQueue();
+      });
+      head.appendChild(clearBtn);
+    } else {
+      var xBtn = document.createElement('button');
+      xBtn.type = 'button';
+      xBtn.className = 'pl-queue-remove';
+      xBtn.setAttribute('aria-label', 'Close queue');
+      xBtn.textContent = '\u2715';
+      xBtn.addEventListener('click', closeQueuePopup);
+      head.appendChild(xBtn);
+    }
+    queuePopupEl.appendChild(head);
+
+    // Now playing
+    var npLabel = document.createElement('div');
+    npLabel.className = 'mono muted mb-1';
+    npLabel.style.fontSize = '10px';
+    npLabel.textContent = 'NOW PLAYING';
+    queuePopupEl.appendChild(npLabel);
+
+    if (activeSong) {
+      queuePopupEl.appendChild(
+        makeQueueRow(activeSong, activeSong.cover_url || '', activeSong.title, activeSong.artist, null, null)
+      );
+    } else {
+      var noSong = document.createElement('div');
+      noSong.className = 's-sub mb-2';
+      noSong.textContent = 'Nothing playing right now.';
+      queuePopupEl.appendChild(noSong);
+    }
+
+    // Up next
+    var upLabel = document.createElement('div');
+    upLabel.className = 'mono muted mt-2 mb-1';
+    upLabel.style.fontSize = '10px';
+    upLabel.textContent = 'UP NEXT (' + list.length + ')';
+    queuePopupEl.appendChild(upLabel);
+
+    var listWrap = document.createElement('div');
+    listWrap.className = 'pl-queue-list';
+    if (list.length === 0) {
+      var empty = document.createElement('div');
+      empty.className = 's-sub py-2';
+      empty.textContent = 'No songs in queue.';
+      listWrap.appendChild(empty);
+    } else {
+      list.forEach(function (item, idx) {
+        if (inRoom) {
+          listWrap.appendChild(
+            makeQueueRow(
+              item,
+              item.cover_url || '',
+              item.title,
+              item.artist,
+              function () { window.musicSpotRoom.queuePlay(item.id); },
+              function () { window.musicSpotRoom.queueRemove(item.id); }
+            )
+          );
+        } else {
+          listWrap.appendChild(
+            makeQueueRow(
+              item,
+              item.cover_url || '',
+              item.title,
+              item.artist,
+              function () {
+                var picked = upNextQueue.splice(idx, 1)[0];
+                savePersonalQueue();
+                if (picked) loadSong(picked, true, 0, true);
+              },
+              function () {
+                upNextQueue.splice(idx, 1);
+                savePersonalQueue();
+              }
+            )
+          );
+        }
+      });
+    }
+    queuePopupEl.appendChild(listWrap);
+  }
+
+  if (dQueue) {
+    dQueue.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!queuePopupEl) {
+        queuePopupEl = document.createElement('div');
+        queuePopupEl.id = 'pl-queue-popup';
+        queuePopupEl.className = 'pl-queue-popup d-none';
+        queuePopupEl.setAttribute('role', 'dialog');
+        queuePopupEl.setAttribute('aria-label', 'Queue');
+        queuePopupEl.addEventListener('click', function (ev) { ev.stopPropagation(); });
+        document.body.appendChild(queuePopupEl);
+      }
+      var opening = queuePopupEl.classList.contains('d-none');
+      queuePopupEl.classList.toggle('d-none', !opening);
+      if (opening) {
+        renderQueuePopup();
+      }
+    });
+  }
+
+  document.addEventListener('click', closeQueuePopup);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeQueuePopup();
+  });
+  window.addEventListener('musicspot:queue-changed', renderQueuePopup);
+  window.addEventListener('musicspot:room-state', renderQueuePopup);
+  window.addEventListener('musicspot:playback-changed', function () {
+    // Only re-render when song changes (not every timeupdate frame)
+    if (queuePopupEl && !queuePopupEl.classList.contains('d-none')) {
+      var renderedId = Number(queuePopupEl.getAttribute('data-now-id') || 0);
+      var curId = currentSong ? Number(currentSong.id) : 0;
+      if (renderedId !== curId) {
+        queuePopupEl.setAttribute('data-now-id', String(curId));
+        renderQueuePopup();
+      }
+    }
+  });
+
+  // Gracefully handle Song Details links (or Back chevron on song-details.php)
   function bindDetailsLink(el) {
     if (!el) return;
     el.addEventListener('click', function (e) {
+      if (el.getAttribute('data-mode') === 'back') {
+        e.preventDefault();
+        var cameFromMusicSpot = false;
+        if (document.referrer) {
+          try {
+            var refUrl = new URL(document.referrer);
+            var appBase = new URL('.', window.location.href).pathname;
+            cameFromMusicSpot = (
+              refUrl.origin === window.location.origin &&
+              refUrl.pathname.indexOf(appBase) === 0 &&
+              window.history.length > 1
+            );
+          } catch (err) {
+            cameFromMusicSpot = false;
+          }
+        }
+        if (cameFromMusicSpot) {
+          window.history.back();
+        } else {
+          window.location.href = 'index.php';
+        }
+        return;
+      }
       if (!currentSong || !currentSong.id) {
         e.preventDefault();
         showNotice('Select a song first');
@@ -1197,6 +1478,37 @@ document.addEventListener('DOMContentLoaded', function () {
       return Promise.resolve({ blocked: false });
     },
     showNotice: showNotice,
+    getQueue: function () { return upNextQueue.slice(); },
+    addToQueue: function (song) {
+      if (!song || !song.id) return;
+      if (isRoomActive()) {
+        window.musicSpotRoom.queueAdd([Number(song.id)], 'end');
+        return;
+      }
+      upNextQueue.push(song);
+      savePersonalQueue();
+      showNotice('Added to queue');
+    },
+    playNextInQueue: function (song) {
+      if (!song || !song.id) return;
+      if (isRoomActive()) {
+        window.musicSpotRoom.queueAdd([Number(song.id)], 'first');
+        return;
+      }
+      upNextQueue.unshift(song);
+      savePersonalQueue();
+      showNotice('Playing next');
+    },
+    removeFromQueue: function (index) {
+      if (index >= 0 && index < upNextQueue.length) {
+        upNextQueue.splice(index, 1);
+        savePersonalQueue();
+      }
+    },
+    clearQueue: function () {
+      upNextQueue = [];
+      savePersonalQueue();
+    },
     getCurrentSong: function () { return currentSong; }
   };
 

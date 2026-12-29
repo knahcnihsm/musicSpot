@@ -801,21 +801,52 @@ if ($action === 'queue_add') {
         sendJson(['ok' => false, 'error' => 'Song not found.'], 404);
     }
 
-    $ins = $conn->prepare('INSERT INTO room_queue (room_id, song_id, added_by) VALUES (?, ?, ?)');
+    $position = strtolower(trim((string) ($_POST['position'] ?? 'end')));
     $addedCount = 0;
-    foreach ($songIds as $sid) {
-        if (!isset($validMap[$sid])) {
-            continue;
-        }
-        $ins->bind_param('iii', $roomId, $sid, $me);
-        $ins->execute();
-        $addedCount++;
-    }
-    $ins->close();
 
-    $msg = $addedCount === 1
-        ? 'Added to queue'
-        : ('Added ' . $addedCount . ' songs to queue');
+    if ($position === 'first' && count($songIds) === 1 && isset($validMap[$songIds[0]])) {
+        // Put song at the front of the room queue inside a transaction (no schema change needed)
+        $sid = $songIds[0];
+        $conn->begin_transaction();
+        try {
+            $minStmt = $conn->prepare('SELECT DATE_SUB(MIN(created_at), INTERVAL 1 SECOND) AS first_ts FROM room_queue WHERE room_id = ? FOR UPDATE');
+            $minStmt->bind_param('i', $roomId);
+            $minStmt->execute();
+            $minRow = $minStmt->get_result()->fetch_assoc();
+            $minStmt->close();
+
+            $firstTs = !empty($minRow['first_ts']) ? (string) $minRow['first_ts'] : null;
+            if ($firstTs !== null) {
+                $ins = $conn->prepare('INSERT INTO room_queue (room_id, song_id, added_by, created_at) VALUES (?, ?, ?, ?)');
+                $ins->bind_param('iiis', $roomId, $sid, $me, $firstTs);
+            } else {
+                $ins = $conn->prepare('INSERT INTO room_queue (room_id, song_id, added_by) VALUES (?, ?, ?)');
+                $ins->bind_param('iii', $roomId, $sid, $me);
+            }
+            $ins->execute();
+            $ins->close();
+            $conn->commit();
+            $addedCount = 1;
+        } catch (Throwable $e) {
+            $conn->rollback();
+            sendJson(['ok' => false, 'error' => 'Could not queue song next.'], 500);
+        }
+    } else {
+        $ins = $conn->prepare('INSERT INTO room_queue (room_id, song_id, added_by) VALUES (?, ?, ?)');
+        foreach ($songIds as $sid) {
+            if (!isset($validMap[$sid])) {
+                continue;
+            }
+            $ins->bind_param('iii', $roomId, $sid, $me);
+            $ins->execute();
+            $addedCount++;
+        }
+        $ins->close();
+    }
+
+    $msg = ($position === 'first' && $addedCount === 1)
+        ? 'Playing next in room queue'
+        : ($addedCount === 1 ? 'Added to queue' : ('Added ' . $addedCount . ' songs to queue'));
 
     sendJson(buildRoomResponse($conn, $room, $me, [
         'added_count' => $addedCount,

@@ -316,16 +316,12 @@ require_once __DIR__ . '/includes/header.php';
                 <div class="muted my-2">
                   <?php echo $metaHtml; ?>
                 </div>
-                <div class="d-flex gap-2 flex-wrap mb-3">
+                <div class="d-flex gap-2 flex-wrap align-items-center mb-3">
                   <a href="#" class="btn-p js-sd-play"><i class="bi bi-play-fill js-sd-play-icon"></i><span class="js-sd-play-label">Play</span></a
                   ><a href="#" class="btn-s js-sd-like"><i class="bi bi-heart js-sd-like-icon"></i><span class="js-sd-like-label">Like</span></a
-                  ><a href="#" class="btn-s js-sd-add-playlist"
-                    ><i class="bi bi-music-note-list"></i>Add to Playlist</a
-                  ><a href="#" class="btn-s js-sd-share"
-                    ><i class="bi bi-share"></i>Share</a
-                  ><a href="#" class="btn-s js-sd-hide-song" data-hidden="<?php echo $isSongHiddenByMe ? '1' : '0'; ?>"
-                    ><i class="bi <?php echo $isSongHiddenByMe ? 'bi-eye' : 'bi-eye-slash'; ?> js-sd-hide-icon"></i><span class="js-sd-hide-label"><?php echo $isSongHiddenByMe ? 'Show to friends' : 'Hide from friends'; ?></span></a
-                  >
+                  ><button type="button" class="btn-s btn-sm2 ms-more-btn js-sd-more" title="More options" aria-label="More options" style="width: 38px; height: 38px"
+                    ><i class="bi bi-three-dots-vertical"></i
+                  ></button>
                 </div>
                 <div class="d-flex justify-content-between mono muted">
                   <span class="js-sd-current">0:00</span><span class="js-sd-duration"><?php echo htmlspecialchars($song['duration_f'], ENT_QUOTES, 'UTF-8'); ?></span>
@@ -416,23 +412,16 @@ require_once __DIR__ . '/includes/header.php';
           <span class="js-sd-current">0:00</span><span class="js-sd-duration"><?php echo htmlspecialchars($song['duration_f'], ENT_QUOTES, 'UTF-8'); ?></span>
         </div>
         <div
-          class="d-flex gap-2 pb-3 border-bottom mb-3"
+          class="d-flex gap-2 align-items-center pb-3 border-bottom mb-3"
           style="border-color: var(--line) !important"
         >
           <a href="#" class="btn-p flex-fill px-2 js-sd-play" style="font-size: 14px"
             ><i class="bi bi-play-fill js-sd-play-icon"></i><span class="js-sd-play-label">Play</span></a
           ><a href="#" class="btn-s flex-fill px-2 js-sd-like"
             ><i class="bi bi-heart js-sd-like-icon"></i><span class="js-sd-like-label">Like</span></a
-          ><a href="#" class="btn-s flex-fill px-2 js-sd-add-playlist"
-            ><i class="bi bi-music-note-list"></i>Playlist</a
-          ><a href="#" class="btn-s flex-fill px-2 js-sd-share"
-            ><i class="bi bi-share"></i>Share</a
-          >
-        </div>
-        <div class="mb-3">
-          <a href="#" class="btn-s btn-block js-sd-hide-song" data-hidden="<?php echo $isSongHiddenByMe ? '1' : '0'; ?>">
-            <i class="bi <?php echo $isSongHiddenByMe ? 'bi-eye' : 'bi-eye-slash'; ?> js-sd-hide-icon"></i><span class="js-sd-hide-label"><?php echo $isSongHiddenByMe ? 'Show to friends' : 'Hide from friends'; ?></span>
-          </a>
+          ><button type="button" class="btn-s ms-more-btn js-sd-more flex-shrink-0" title="More options" aria-label="More options" style="width: 40px; height: 40px"
+            ><i class="bi bi-three-dots-vertical"></i
+          ></button>
         </div>
         <div
           class="d-flex gap-5 pb-3 border-bottom mb-3"

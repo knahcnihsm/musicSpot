@@ -74,7 +74,7 @@ $navItems = [
     <link href="assets/css/style.css?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/css/style.css'); ?>" rel="stylesheet" />
     <script src="assets/js/avatar.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/avatar.js'); ?>" defer></script>
   </head>
-  <body>
+  <body data-user-id="<?php echo (int) $navUserId; ?>">
     <header class="topbar">
       <input type="checkbox" id="menu-toggle" aria-hidden="true" />
       <div class="wrap bar">

@@ -1,3 +1,10 @@
+    <?php
+    $isSongDetailsPage = (basename($_SERVER['PHP_SELF'] ?? '') === 'song-details.php');
+    $footerChevronHref = $isSongDetailsPage ? 'index.php' : 'song-details.php';
+    $footerChevronMode = $isSongDetailsPage ? 'back' : 'details';
+    $footerChevronLabel = $isSongDetailsPage ? 'Back' : 'Song details';
+    $footerChevronIcon = $isSongDetailsPage ? 'bi-chevron-down' : 'bi-chevron-up';
+    ?>
     <audio id="audio-player" preload="metadata"></audio>
     <div id="player-notice" class="position-fixed top-0 start-50 translate-middle-x mt-3 px-3 py-2 rounded-3 small d-none" style="z-index: 1080; background: var(--s2); border: 1px solid var(--line); color: var(--tx);" role="status" aria-live="polite"></div>
     <footer class="player">
@@ -13,14 +20,14 @@
               ><span id="pl-m-artist" class="a d-block text-truncate">musicSpot</span></span
             ></a
           >
-          <a id="pl-m-details" href="song-details.php" class="btn-s btn-sm2 flex-shrink-0" title="Song Details" aria-label="Open song details" style="padding: 4px 6px"
-            ><i class="bi bi-arrow-up"></i
-          ></a>
           <div class="ctl flex-shrink-0">
             <i id="pl-m-prev" class="bi bi-skip-start-fill" role="button" aria-label="Previous" style="cursor: pointer"></i
             ><span id="pl-m-play" class="playbtn" role="button" aria-label="Play or pause" style="cursor: pointer"><i id="pl-m-play-icon" class="bi bi-play-fill"></i></span
             ><i id="pl-m-next" class="bi bi-skip-end-fill" role="button" aria-label="Next" style="cursor: pointer"></i>
           </div>
+          <a id="pl-m-details" href="<?php echo $footerChevronHref; ?>" data-mode="<?php echo $footerChevronMode; ?>" class="btn-s btn-sm2 pl-details-btn flex-shrink-0" title="<?php echo $footerChevronLabel; ?>" aria-label="<?php echo $footerChevronLabel; ?>"
+            ><i class="bi <?php echo $footerChevronIcon; ?>"></i
+          ></a>
         </div>
         <div class="pl-d pl-left align-items-center gap-2" style="min-width: 0">
           <a id="pl-d-song-link" href="song-details.php" class="pl-song" style="min-width: 0; overflow: hidden; flex: 1"
@@ -30,9 +37,6 @@
               ><span id="pl-d-artist" class="a d-block text-truncate">musicSpot</span></span
             ></a
           >
-          <a id="pl-d-details" href="song-details.php" class="btn-s btn-sm2 flex-shrink-0" title="Song Details" aria-label="Open song details" style="padding: 4px 6px"
-            ><i class="bi bi-arrow-up"></i
-          ></a>
           <i id="pl-d-heart" class="bi bi-heart flex-shrink-0" role="button" aria-label="Like song" style="font-size: 20px; cursor: pointer"></i>
         </div>
         <div class="pl-d pl-mid flex-column align-items-center gap-1">
@@ -54,14 +58,18 @@
           <div id="pl-d-vol-track" class="track" style="width: 80px; cursor: pointer">
             <i id="pl-d-vol-fill" class="" style="width: 75%"></i>
           </div>
-          <a id="pl-d-lyrics" href="#" class="btn-s btn-sm2">Lyrics</a
-          ><a id="pl-d-queue" href="#" class="btn-s btn-sm2">Queue</a>
+          <a id="pl-d-lyrics" href="#" class="btn-s btn-sm2 flex-shrink-0">Lyrics</a
+          ><a id="pl-d-queue" href="#" class="btn-s btn-sm2 flex-shrink-0">Queue</a
+          ><a id="pl-d-details" href="<?php echo $footerChevronHref; ?>" data-mode="<?php echo $footerChevronMode; ?>" class="btn-s btn-sm2 pl-details-btn flex-shrink-0" title="<?php echo $footerChevronLabel; ?>" aria-label="<?php echo $footerChevronLabel; ?>"
+            ><i class="bi <?php echo $footerChevronIcon; ?>"></i
+          ></a>
         </div>
       </div>
     </footer>
     <script src="assets/js/main.js" defer></script>
     <script src="assets/js/player.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/player.js'); ?>" defer></script>
     <script src="assets/js/room-sync.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/room-sync.js'); ?>" defer></script>
+    <script src="assets/js/song-menu.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/song-menu.js'); ?>" defer></script>
     <script src="assets/js/notifications.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/notifications.js'); ?>" defer></script>
   </body>
 </html>
