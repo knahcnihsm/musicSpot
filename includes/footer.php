@@ -1,0 +1,65 @@
+    <audio id="audio-player" preload="metadata"></audio>
+    <div id="player-notice" class="position-fixed top-0 start-50 translate-middle-x mt-3 px-3 py-2 rounded-3 small d-none" style="z-index: 1080; background: var(--s2); border: 1px solid var(--line); color: var(--tx);" role="status" aria-live="polite"></div>
+    <footer class="player">
+      <div class="pbar-m d-lg-none" id="pl-m-seek" style="cursor: pointer"><i id="pl-m-progress" style="width: 0%"></i></div>
+      <div class="wrap pl-in">
+        <div
+          class="d-flex d-lg-none align-items-center justify-content-between w-100 pl-m gap-2"
+        >
+          <a id="pl-m-song-link" href="song-details.php" class="pl-song flex-grow-1" style="min-width: 0; overflow: hidden"
+            ><span id="pl-m-cover" class="cv cv40" style="background-size: cover; background-position: center"></span
+            ><span class="d-block" style="min-width: 0; overflow: hidden"
+              ><span id="pl-m-title" class="t d-block text-truncate">Select a song</span
+              ><span id="pl-m-artist" class="a d-block text-truncate">musicSpot</span></span
+            ></a
+          >
+          <a id="pl-m-details" href="song-details.php" class="btn-s btn-sm2 flex-shrink-0" title="Song Details" aria-label="Open song details" style="padding: 4px 6px"
+            ><i class="bi bi-arrow-up"></i
+          ></a>
+          <div class="ctl flex-shrink-0">
+            <i id="pl-m-prev" class="bi bi-skip-start-fill" role="button" aria-label="Previous" style="cursor: pointer"></i
+            ><span id="pl-m-play" class="playbtn" role="button" aria-label="Play or pause" style="cursor: pointer"><i id="pl-m-play-icon" class="bi bi-play-fill"></i></span
+            ><i id="pl-m-next" class="bi bi-skip-end-fill" role="button" aria-label="Next" style="cursor: pointer"></i>
+          </div>
+        </div>
+        <div class="pl-d pl-left align-items-center gap-2" style="min-width: 0">
+          <a id="pl-d-song-link" href="song-details.php" class="pl-song" style="min-width: 0; overflow: hidden; flex: 1"
+            ><span id="pl-d-cover" class="cv cv48" style="background-size: cover; background-position: center"></span
+            ><span class="d-block" style="min-width: 0; overflow: hidden"
+              ><span id="pl-d-title" class="t d-block text-truncate">Select a song</span
+              ><span id="pl-d-artist" class="a d-block text-truncate">musicSpot</span></span
+            ></a
+          >
+          <a id="pl-d-details" href="song-details.php" class="btn-s btn-sm2 flex-shrink-0" title="Song Details" aria-label="Open song details" style="padding: 4px 6px"
+            ><i class="bi bi-arrow-up"></i
+          ></a>
+          <i id="pl-d-heart" class="bi bi-heart flex-shrink-0" role="button" aria-label="Like song" style="font-size: 20px; cursor: pointer"></i>
+        </div>
+        <div class="pl-d pl-mid flex-column align-items-center gap-1">
+          <div class="ctl">
+            <i id="pl-d-shuffle" class="bi bi-shuffle sm" role="button" aria-label="Shuffle" style="cursor: pointer"></i
+            ><i id="pl-d-prev" class="bi bi-skip-start-fill" role="button" aria-label="Previous" style="cursor: pointer"></i
+            ><span id="pl-d-play" class="playbtn" role="button" aria-label="Play or pause" style="cursor: pointer"><i id="pl-d-play-icon" class="bi bi-play-fill"></i></span
+            ><i id="pl-d-next" class="bi bi-skip-end-fill" role="button" aria-label="Next" style="cursor: pointer"></i
+            ><i id="pl-d-repeat" class="bi bi-repeat sm" role="button" aria-label="Repeat" style="cursor: pointer"></i>
+          </div>
+          <div class="d-flex align-items-center gap-2 w-100">
+            <span id="pl-d-current" class="mono muted">0:00</span>
+            <div id="pl-d-seek" class="track flex-grow-1" style="cursor: pointer"><i id="pl-d-progress" class="" style="width: 0%"></i></div>
+            <span id="pl-d-duration" class="mono muted">0:00</span>
+          </div>
+        </div>
+        <div class="pl-d pl-right align-items-center justify-content-end gap-2">
+          <i id="pl-d-vol-icon" class="bi bi-volume-up" role="button" aria-label="Mute or unmute" style="font-size: 18px; cursor: pointer"></i>
+          <div id="pl-d-vol-track" class="track" style="width: 80px; cursor: pointer">
+            <i id="pl-d-vol-fill" class="" style="width: 75%"></i>
+          </div>
+          <a id="pl-d-lyrics" href="#" class="btn-s btn-sm2">Lyrics</a
+          ><a id="pl-d-queue" href="#" class="btn-s btn-sm2">Queue</a>
+        </div>
+      </div>
+    </footer>
+    <script src="assets/js/main.js" defer></script>
+    <script src="assets/js/player.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/player.js'); ?>" defer></script>
+  </body>
+</html>
