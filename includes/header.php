@@ -3,9 +3,43 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+require_once __DIR__ . '/avatar.php';
+require_once __DIR__ . '/moods.php';
+
 $pageTitle = $pageTitle ?? 'MusicSpot';
+$moodList = getAllowedMoods();
 $currentPage = $activePage ?? basename($_SERVER['PHP_SELF']);
-$navUsername = $_SESSION['username'] ?? '';
+$navUserId = (int) ($_SESSION['user_id'] ?? 0);
+$navUsername = (string) ($_SESSION['username'] ?? '');
+$navFullName = (string) ($_SESSION['full_name'] ?? '');
+$navAvatarPath = null;
+
+// Load logged-in user's avatar path once per session (re-loads if user changed)
+if ($navUserId > 0) {
+    if (
+        isset($_SESSION['avatar_user_id']) &&
+        (int) $_SESSION['avatar_user_id'] === $navUserId &&
+        array_key_exists('avatar_path', $_SESSION)
+    ) {
+        $navAvatarPath = $_SESSION['avatar_path'];
+    } else {
+        if (!isset($conn) || !($conn instanceof mysqli)) {
+            require_once __DIR__ . '/../config/db.php';
+        }
+        if (isset($conn) && $conn instanceof mysqli && hasAvatarColumn($conn)) {
+            $avStmt = $conn->prepare('SELECT avatar_path FROM users WHERE id = ? LIMIT 1');
+            $avStmt->bind_param('i', $navUserId);
+            $avStmt->execute();
+            $avRow = $avStmt->get_result()->fetch_assoc();
+            $avStmt->close();
+            $navAvatarPath = $avRow['avatar_path'] ?? null;
+        }
+        $_SESSION['avatar_path'] = $navAvatarPath;
+        $_SESSION['avatar_user_id'] = $navUserId;
+    }
+}
+
+$navAvatarHtml = renderAvatar($navAvatarPath, $navFullName, $navUsername, 'av');
 
 $navItems = [
     'index.php' => 'Dashboard',
@@ -38,6 +72,7 @@ $navItems = [
       rel="stylesheet"
     />
     <link href="assets/css/style.css?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/css/style.css'); ?>" rel="stylesheet" />
+    <script src="assets/js/avatar.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/avatar.js'); ?>" defer></script>
   </head>
   <body>
     <header class="topbar">
@@ -57,17 +92,56 @@ $navItems = [
           </nav>
         </div>
         <div class="tb-right">
-          <a href="#" class="mood"
+          <div class="mood-dd" id="header-mood-dd">
+            <button
+              type="button"
+              id="header-mood-btn"
+              class="mood"
+              aria-expanded="false"
+              aria-haspopup="true"
+              aria-controls="header-mood-menu"
             ><i class="bi bi-emoji-smile"></i
             ><span class="d-none d-lg-inline">Mood &amp; Emotion</span
             ><span class="d-lg-none">Mood</span
             ><i class="bi bi-chevron-down"></i
-          ></a>
-          <a href="#" class="bell" aria-label="Notifications"
-            ><i class="bi bi-bell"></i
-          ></a>
+            ></button>
+            <div id="header-mood-menu" class="mood-dd-menu d-none" role="menu" aria-label="Mood &amp; Emotion">
+              <?php foreach ($moodList as $mName): ?>
+                <a href="mood.php?mood=<?php echo rawurlencode($mName); ?>" role="menuitem">
+                  <i class="bi <?php echo getMoodIcon($mName); ?> me-2"></i><?php echo htmlspecialchars($mName, ENT_QUOTES, 'UTF-8'); ?>
+                </a>
+              <?php endforeach; ?>
+              <div class="mood-dd-sep"></div>
+              <a href="mood-tag.php" role="menuitem">
+                <i class="bi bi-tags me-2"></i>Tag Songs
+              </a>
+            </div>
+          </div>
+          <div class="notif-dd" id="header-bell-dd">
+            <button
+              type="button"
+              id="header-bell-btn"
+              class="bell"
+              aria-label="Notifications"
+              aria-expanded="false"
+              aria-haspopup="true"
+              aria-controls="header-bell-menu"
+            >
+              <i class="bi bi-bell"></i>
+              <span id="header-bell-badge" class="bell-badge d-none">0</span>
+            </button>
+            <div id="header-bell-menu" class="notif-dd-menu d-none" role="dialog" aria-label="Notifications">
+              <div class="notif-dd-head">
+                <span class="fw-semibold" style="font-size: 13px">Notifications</span>
+                <button type="button" id="header-bell-mark-all" class="notif-mark-all">Mark all as read</button>
+              </div>
+              <div id="header-bell-list" class="notif-list">
+                <div class="muted small text-center py-3 px-2">Loading&hellip;</div>
+              </div>
+            </div>
+          </div>
           <a href="profile.php" class="user-pill"
-            ><span class="av"></span>@<?php echo htmlspecialchars($navUsername, ENT_QUOTES, 'UTF-8'); ?></a
+            ><?php echo $navAvatarHtml; ?>@<?php echo htmlspecialchars($navUsername, ENT_QUOTES, 'UTF-8'); ?></a
           >
           <a href="logout.php" class="btn-s btn-sm2 d-none d-lg-inline-flex"
             ><i class="bi bi-box-arrow-right"></i>Logout</a
@@ -81,7 +155,50 @@ $navItems = [
         <?php foreach ($navItems as $file => $label): ?>
           <a href="<?php echo $file; ?>"<?php echo $currentPage === $file ? ' class="active"' : ''; ?>><?php echo $label; ?></a>
         <?php endforeach; ?>
+        <div class="mobile-mood-group">
+          <div class="mono muted small px-2 pt-2 pb-1">MOOD &amp; EMOTION</div>
+          <div class="mobile-mood-links">
+            <?php foreach ($moodList as $mName): ?>
+              <a href="mood.php?mood=<?php echo rawurlencode($mName); ?>"><?php echo htmlspecialchars($mName, ENT_QUOTES, 'UTF-8'); ?></a>
+            <?php endforeach; ?>
+            <a href="mood-tag.php" class="c-sage">Tag Songs</a>
+          </div>
+        </div>
         <a href="profile.php"<?php echo $currentPage === 'profile.php' ? ' class="active"' : ''; ?>>Profile &amp; Settings (@<?php echo htmlspecialchars($navUsername, ENT_QUOTES, 'UTF-8'); ?>)</a>
         <a href="logout.php" class="c-rose">Logout</a>
       </nav>
     </header>
+    <script>
+      document.addEventListener('DOMContentLoaded', function () {
+        var wrap = document.getElementById('header-mood-dd');
+        var btn = document.getElementById('header-mood-btn');
+        var menu = document.getElementById('header-mood-menu');
+        if (!wrap || !btn || !menu) return;
+
+        function closeMenu() {
+          menu.classList.add('d-none');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var bellMenu = document.getElementById('header-bell-menu');
+          var bellBtn = document.getElementById('header-bell-btn');
+          if (bellMenu && bellBtn) {
+            bellMenu.classList.add('d-none');
+            bellBtn.setAttribute('aria-expanded', 'false');
+          }
+          var open = menu.classList.contains('d-none');
+          menu.classList.toggle('d-none', !open);
+          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+
+        document.addEventListener('click', function (e) {
+          if (!wrap.contains(e.target)) closeMenu();
+        });
+
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') closeMenu();
+        });
+      });
+    </script>

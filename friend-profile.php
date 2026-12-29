@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/avatar.php';
 
 // Encode each folder/file name safely for spaces, Tamil text, and special characters
 function encodeMediaUrl(string $path): string
@@ -93,11 +94,16 @@ if ($friendId > 0 && $friendId !== $me) {
 
         if ($isFriend) {
             $hasShowLikedCol = ($r = $conn->query("SHOW COLUMNS FROM users LIKE 'show_liked_songs'")) && $r->num_rows > 0;
-            $selectCols = $hasShowLikedCol
-                ? 'SELECT id, full_name, username, show_liked_songs FROM users WHERE id = ? LIMIT 1'
-                : 'SELECT id, full_name, username FROM users WHERE id = ? LIMIT 1';
+            $hasAvatarCol = hasAvatarColumn($conn);
+            $userFields = 'id, full_name, username';
+            if ($hasAvatarCol) {
+                $userFields .= ', avatar_path';
+            }
+            if ($hasShowLikedCol) {
+                $userFields .= ', show_liked_songs';
+            }
             // Fetch only public profile fields (never email or password)
-            $uStmt = $conn->prepare($selectCols);
+            $uStmt = $conn->prepare("SELECT {$userFields} FROM users WHERE id = ? LIMIT 1");
             $uStmt->bind_param('i', $friendId);
             $uStmt->execute();
             $friend = $uStmt->get_result()->fetch_assoc();
@@ -256,7 +262,7 @@ require_once __DIR__ . '/includes/header.php';
     <!-- Profile Header (initials, full name, @username only) -->
     <div class="page-head">
       <div class="d-flex align-items-center gap-3">
-        <span class="av l58 sage"><?php echo htmlspecialchars(getInitials((string) $friend['full_name'], (string) $friend['username']), ENT_QUOTES, 'UTF-8'); ?></span>
+        <?php echo renderAvatar($friend['avatar_path'] ?? null, (string) $friend['full_name'], (string) $friend['username'], 'av l58 sage'); ?>
         <div>
           <h1><?php echo htmlspecialchars((string) $friend['full_name'], ENT_QUOTES, 'UTF-8'); ?></h1>
           <p class="mono mt-1">@<?php echo htmlspecialchars((string) $friend['username'], ENT_QUOTES, 'UTF-8'); ?></p>

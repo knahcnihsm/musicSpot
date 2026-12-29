@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Keys used to save player state in localStorage
   var STORAGE_KEY = 'musicspot_player_state';
+  var CUSTOM_QUEUE_KEY = 'musicspot_custom_queue';
 
   // Desktop and mobile elements from includes/footer.php
   var dCover = document.getElementById('pl-d-cover');
@@ -44,14 +45,17 @@ document.addEventListener('DOMContentLoaded', function () {
   var noticeEl = document.getElementById('player-notice');
   var noticeTimer = null;
 
-  // Load songs from the current page (only present on index.php)
+  // Load songs from the current page (only present on index.php / mood.php)
   var songs = [];
+  var pageSongsList = [];
   var dataEl = document.getElementById('page-songs-data');
   if (dataEl) {
     try {
       songs = JSON.parse(dataEl.textContent) || [];
+      pageSongsList = songs.slice();
     } catch (e) {
       songs = [];
+      pageSongsList = [];
     }
   }
 
@@ -74,6 +78,111 @@ document.addEventListener('DOMContentLoaded', function () {
   var lastVolume = 0.75;
   var pendingSeekTime = 0;
   var likedSongIds = new Set();
+  // Queue tracking: 'library' uses the whole library (api/library.php), 'custom' keeps page/playlist queue
+  var queueSource = 'custom';
+  var librarySongs = null;
+  var libraryPromise = null;
+  var shufflePlayedIds = [];
+  // Optional callbacks set ONLY while inside a Group Listening room (null everywhere else)
+  var roomHandler = null;
+  var roomQueueHandler = null;
+  var applyingFromRoom = false;
+
+  // Fetch the full library once from api/library.php and cache it in memory
+  function ensureLibraryLoaded() {
+    if (Array.isArray(librarySongs) && librarySongs.length > 0) {
+      return Promise.resolve(librarySongs);
+    }
+    if (libraryPromise) {
+      return libraryPromise;
+    }
+    libraryPromise = fetch('api/library.php')
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        libraryPromise = null;
+        if (data && data.ok && Array.isArray(data.songs)) {
+          librarySongs = data.songs;
+          if (queueSource === 'library') {
+            songs = librarySongs;
+            if (currentSong) {
+              currentIndex = songs.findIndex(function (item) {
+                return Number(item.id) === Number(currentSong.id);
+              });
+            }
+          }
+          return librarySongs;
+        }
+        return [];
+      })
+      .catch(function () {
+        libraryPromise = null;
+        return [];
+      });
+    return libraryPromise;
+  }
+
+  // Mark a song ID as played in the current shuffle cycle
+  function markShufflePlayed(songId) {
+    var sid = Number(songId);
+    if (!sid) return;
+    if (shufflePlayedIds.indexOf(sid) === -1) {
+      shufflePlayedIds.push(sid);
+    }
+  }
+
+  // Pick a random index from songs that has not played yet in this shuffle cycle
+  function pickNextShuffleIndex() {
+    if (songs.length === 0) return -1;
+    if (songs.length === 1) return 0;
+
+    var curId = currentSong ? Number(currentSong.id) : 0;
+    var unplayed = [];
+    for (var i = 0; i < songs.length; i++) {
+      var sid = Number(songs[i].id);
+      if (shufflePlayedIds.indexOf(sid) === -1 && sid !== curId) {
+        unplayed.push(i);
+      }
+    }
+
+    // All songs played -> start a fresh cycle without repeating the current song immediately
+    if (unplayed.length === 0) {
+      shufflePlayedIds = curId ? [curId] : [];
+      for (var j = 0; j < songs.length; j++) {
+        if (Number(songs[j].id) !== curId) {
+          unplayed.push(j);
+        }
+      }
+    }
+
+    var pick = unplayed[Math.floor(Math.random() * unplayed.length)];
+    if (songs[pick]) {
+      markShufflePlayed(songs[pick].id);
+    }
+    return pick;
+  }
+
+  // Save a custom queue (playlists, mood, friend profile) so it persists across pages
+  function saveCustomQueue(list) {
+    try {
+      if (Array.isArray(list) && list.length > 0 && list.length <= 200) {
+        localStorage.setItem(CUSTOM_QUEUE_KEY, JSON.stringify(list));
+      } else {
+        localStorage.removeItem(CUSTOM_QUEUE_KEY);
+      }
+    } catch (e) {
+      // Ignore storage quota errors
+    }
+  }
+
+  function loadCustomQueue() {
+    try {
+      var raw = localStorage.getItem(CUSTOM_QUEUE_KEY);
+      var parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
 
   // Update footer heart icon (outline vs filled)
   function updateHeartUI(animate) {
@@ -169,14 +278,16 @@ document.addEventListener('DOMContentLoaded', function () {
     return mins + ':' + (secs < 10 ? '0' : '') + secs;
   }
 
-  // Save current song, position, volume, shuffle, and repeat in localStorage
+  // Save current song, position, volume, shuffle, repeat, and queue info in localStorage
   function saveState() {
     var state = {
       song: currentSong,
       time: audio.currentTime || 0,
       volume: audio.muted ? 0 : audio.volume,
       shuffle: shuffleOn,
-      repeat: repeatMode
+      repeat: repeatMode,
+      queueSource: queueSource,
+      shufflePlayedIds: shufflePlayedIds
     };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -309,14 +420,24 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // Load a song and optionally start playing it
-  function loadSong(song, autoPlay, startTime) {
+  function loadSong(song, autoPlay, startTime, bypassRoomQueue) {
     if (!song || !song.audio_url) return;
+
+    // While inside a room, clicking any song adds it to the shared room queue instead of playing locally
+    if (autoPlay && roomQueueHandler && !applyingFromRoom && !bypassRoomQueue) {
+      roomQueueHandler([Number(song.id)]);
+      return;
+    }
+
     currentSong = song;
 
-    // Match the index inside the current page's song list (if present)
+    // Match the index inside the current queue
     currentIndex = songs.findIndex(function (item) {
       return Number(item.id) === Number(song.id);
     });
+    if (shuffleOn && !bypassRoomQueue) {
+      markShufflePlayed(song.id);
+    }
 
     pendingSeekTime = startTime > 0 ? startTime : 0;
     audio.src = song.audio_url;
@@ -348,6 +469,14 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (audio.paused) {
+      if (roomHandler && !applyingFromRoom) {
+        roomHandler({
+          type: 'play',
+          song: currentSong,
+          position: audio.currentTime || 0,
+          isPlaying: true
+        });
+      }
       audio.play().then(function () {
         updatePlayIcons(true);
       }).catch(function () {
@@ -357,31 +486,137 @@ document.addEventListener('DOMContentLoaded', function () {
       audio.pause();
       updatePlayIcons(false);
       saveState();
+      if (roomHandler && !applyingFromRoom) {
+        roomHandler({
+          type: 'pause',
+          song: currentSong,
+          position: audio.currentTime || 0,
+          isPlaying: false
+        });
+      }
+    }
+  }
+
+  // Play a song from Dashboard All Songs or search results using the full library queue
+  function playFromLibrary(song) {
+    if (!song) return;
+    // While inside a room, queue the song instead of changing local queue
+    if (roomQueueHandler && !applyingFromRoom) {
+      roomQueueHandler([Number(song.id)]);
+      return;
+    }
+
+    if (queueSource !== 'library') {
+      shufflePlayedIds = [];
+    }
+    queueSource = 'library';
+    saveCustomQueue([]);
+
+    if (Array.isArray(librarySongs) && librarySongs.length > 0) {
+      songs = librarySongs;
+    }
+
+    loadSong(song, true, 0);
+
+    // Fetch full library in background if not cached yet so Next/Prev/Shuffle use every song
+    if (!Array.isArray(librarySongs) || librarySongs.length === 0) {
+      ensureLibraryLoaded();
     }
   }
 
   // Play previous song (or restart if past 3 seconds)
   function playPrevious() {
     if (!currentSong) return;
-    if (audio.currentTime > 3 || songs.length === 0) {
+    if (audio.currentTime > 3) {
       audio.currentTime = 0;
       saveState();
+      if (roomHandler && !applyingFromRoom) {
+        roomHandler({
+          type: 'seek',
+          song: currentSong,
+          position: 0,
+          isPlaying: !audio.paused
+        });
+      }
       return;
     }
+
+    // If using the full library queue and it hasn't loaded on this page yet, fetch it first
+    if (!roomHandler && queueSource === 'library' && (!Array.isArray(librarySongs) || librarySongs.length === 0)) {
+      ensureLibraryLoaded().then(function (lib) {
+        if (lib.length > 0) {
+          songs = lib;
+          currentIndex = songs.findIndex(function (item) {
+            return Number(item.id) === Number(currentSong.id);
+          });
+          playPrevious();
+        }
+      });
+      return;
+    }
+
+    if (songs.length === 0) {
+      audio.currentTime = 0;
+      saveState();
+      if (roomHandler && !applyingFromRoom) {
+        roomHandler({
+          type: 'seek',
+          song: currentSong,
+          position: 0,
+          isPlaying: !audio.paused
+        });
+      }
+      return;
+    }
+
     var prevIndex = currentIndex <= 0 ? songs.length - 1 : currentIndex - 1;
-    loadSong(songs[prevIndex], true, 0);
+    var target = songs[prevIndex];
+    loadSong(target, true, 0, true);
+    if (roomHandler && !applyingFromRoom) {
+      roomHandler({
+        type: 'prev',
+        song: target,
+        position: 0,
+        isPlaying: true
+      });
+    }
   }
 
-  // Play next song (handles shuffle and repeat modes)
+  // Play next song (handles non-repeating shuffle and repeat modes)
   function playNext(fromEnded) {
     if (!currentSong) {
       if (songs.length > 0) loadSong(songs[0], true, 0);
       return;
     }
 
+    // When inside a room, let the room's shared queue handle Next and track end
+    if (roomHandler && !applyingFromRoom) {
+      roomHandler({
+        type: fromEnded ? 'ended' : 'next',
+        song: currentSong,
+        position: 0,
+        isPlaying: false
+      });
+      return;
+    }
+
     if (fromEnded && repeatMode === 'one') {
       audio.currentTime = 0;
       audio.play().catch(function () {});
+      return;
+    }
+
+    // If using the full library queue and it hasn't loaded on this page yet, fetch it first
+    if (queueSource === 'library' && (!Array.isArray(librarySongs) || librarySongs.length === 0)) {
+      ensureLibraryLoaded().then(function (lib) {
+        if (lib.length > 0) {
+          songs = lib;
+          currentIndex = songs.findIndex(function (item) {
+            return Number(item.id) === Number(currentSong.id);
+          });
+          playNext(fromEnded);
+        }
+      });
       return;
     }
 
@@ -393,9 +628,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var nextIndex;
     if (shuffleOn && songs.length > 1) {
-      do {
-        nextIndex = Math.floor(Math.random() * songs.length);
-      } while (nextIndex === currentIndex);
+      nextIndex = pickNextShuffleIndex();
     } else {
       nextIndex = currentIndex + 1;
       if (nextIndex >= songs.length) {
@@ -406,7 +639,16 @@ document.addEventListener('DOMContentLoaded', function () {
         nextIndex = 0;
       }
     }
-    loadSong(songs[nextIndex], true, 0);
+    var nextSong = songs[nextIndex];
+    loadSong(nextSong, true, 0);
+    if (roomHandler && !applyingFromRoom) {
+      roomHandler({
+        type: 'next',
+        song: nextSong,
+        position: 0,
+        isPlaying: true
+      });
+    }
   }
 
   // Seek when clicking on desktop or mobile progress bar
@@ -415,17 +657,27 @@ document.addEventListener('DOMContentLoaded', function () {
     var rect = barEl.getBoundingClientRect();
     var ratio = (event.clientX - rect.left) / rect.width;
     ratio = Math.max(0, Math.min(1, ratio));
-    audio.currentTime = ratio * audio.duration;
+    var newTime = ratio * audio.duration;
+    audio.currentTime = newTime;
     saveState();
+    if (roomHandler && !applyingFromRoom && currentSong) {
+      roomHandler({
+        type: 'seek',
+        song: currentSong,
+        position: newTime,
+        isPlaying: !audio.paused
+      });
+    }
   }
 
-  // Button listeners: Play buttons on index.php
+  // Button listeners: Play buttons on index.php (All Songs -> full library queue)
   document.querySelectorAll('.js-play-song').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
       e.stopPropagation();
       var idx = Number(btn.getAttribute('data-song-index'));
-      if (songs[idx]) {
-        loadSong(songs[idx], true, 0);
+      var picked = pageSongsList[idx] || songs[idx];
+      if (picked) {
+        playFromLibrary(picked);
       }
     });
   });
@@ -607,7 +859,7 @@ document.addEventListener('DOMContentLoaded', function () {
       playBtn.innerHTML = '<i class="bi bi-play-fill"></i><span class="d-none d-sm-inline">Play</span>';
       playBtn.addEventListener('click', function (e) {
         e.stopPropagation();
-        loadSong(song, true, 0);
+        playFromLibrary(song);
       });
 
       row.style.cursor = 'pointer';
@@ -720,6 +972,11 @@ document.addEventListener('DOMContentLoaded', function () {
   if (dShuffle) {
     dShuffle.addEventListener('click', function () {
       shuffleOn = !shuffleOn;
+      if (shuffleOn) {
+        shufflePlayedIds = currentSong ? [Number(currentSong.id)] : [];
+      } else {
+        shufflePlayedIds = [];
+      }
       updateModeIcons();
       saveState();
     });
@@ -871,8 +1128,73 @@ document.addEventListener('DOMContentLoaded', function () {
     },
     setSongs: function (list) {
       if (Array.isArray(list)) {
+        queueSource = 'custom';
         songs = list;
+        shufflePlayedIds = [];
+        saveCustomQueue(list);
+        saveState();
       }
+    },
+    // Attach or detach Group Listening sync handler (null outside rooms)
+    setRoomHandler: function (handler) {
+      roomHandler = typeof handler === 'function' ? handler : null;
+    },
+    setRoomQueueHandler: function (handler) {
+      roomQueueHandler = typeof handler === 'function' ? handler : null;
+    },
+    // Apply playback state received from the room server WITHOUT triggering roomHandler
+    applyRemoteState: function (song, positionSec, isPlaying, forceSeek) {
+      applyingFromRoom = true;
+      var targetPos = Math.max(0, Number(positionSec) || 0);
+
+      if (!song || !song.audio_url) {
+        audio.pause();
+        updatePlayIcons(false);
+        applyingFromRoom = false;
+        return Promise.resolve({ blocked: false });
+      }
+
+      var songChanged = (!currentSong || Number(currentSong.id) !== Number(song.id));
+      if (songChanged) {
+        currentSong = song;
+        currentIndex = songs.findIndex(function (item) {
+          return Number(item.id) === Number(song.id);
+        });
+        pendingSeekTime = targetPos;
+        audio.src = song.audio_url;
+        audio.load();
+        updateFooterUI(song);
+        if (dCurrent) dCurrent.textContent = formatTime(targetPos);
+      } else if (audio.readyState >= 1) {
+        var drift = Math.abs((audio.currentTime || 0) - targetPos);
+        if (forceSeek || drift > 2) {
+          var clamped = (isFinite(audio.duration) && audio.duration > 0)
+            ? Math.min(targetPos, audio.duration)
+            : targetPos;
+          audio.currentTime = clamped;
+          if (dCurrent) dCurrent.textContent = formatTime(clamped);
+        }
+      } else {
+        pendingSeekTime = targetPos;
+      }
+
+      if (isPlaying) {
+        var playPromise = audio.play();
+        applyingFromRoom = false;
+        return playPromise.then(function () {
+          updatePlayIcons(true);
+          if (songChanged) recordPlay(song.id);
+          return { blocked: false };
+        }).catch(function () {
+          updatePlayIcons(false);
+          return { blocked: true };
+        });
+      }
+
+      audio.pause();
+      updatePlayIcons(false);
+      applyingFromRoom = false;
+      return Promise.resolve({ blocked: false });
     },
     showNotice: showNotice,
     getCurrentSong: function () { return currentSong; }
@@ -909,7 +1231,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }, 2000);
   window.addEventListener('beforeunload', saveState);
 
-  // Restore saved state when page loads
+  // Restore saved state when page loads (skip solo restore if server says we are in a room)
   var saved = loadState();
   if (saved) {
     if (typeof saved.volume === 'number') {
@@ -921,13 +1243,27 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     shuffleOn = Boolean(saved.shuffle);
     repeatMode = (saved.repeat === 'all' || saved.repeat === 'one') ? saved.repeat : 'off';
+    queueSource = saved.queueSource === 'library' ? 'library' : 'custom';
+    shufflePlayedIds = Array.isArray(saved.shufflePlayedIds) ? saved.shufflePlayedIds.map(Number) : [];
     updateVolumeUI();
     updateModeIcons();
 
+    if (queueSource === 'custom') {
+      var savedCustom = loadCustomQueue();
+      if (savedCustom.length > 0) {
+        songs = savedCustom;
+      }
+    }
+
     if (saved.song) {
       // Load without auto-play so browsers do not block resume after navigation
-      loadSong(saved.song, false, Number(saved.time) || 0);
+      loadSong(saved.song, false, Number(saved.time) || 0, true);
       if (dCurrent) dCurrent.textContent = formatTime(Number(saved.time) || 0);
+    }
+
+    // Re-load the full library queue in background after navigating to another page
+    if (queueSource === 'library') {
+      ensureLibraryLoaded();
     }
   } else {
     audio.volume = 0.75;

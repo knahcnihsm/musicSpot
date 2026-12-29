@@ -12,6 +12,10 @@ document.addEventListener('DOMContentLoaded', function () {
   var countRequests = document.getElementById('count-requests');
   var countReceived = document.getElementById('count-received');
   var countSent = document.getElementById('count-sent');
+  var pendingBadge = document.getElementById('friends-pending-badge');
+  var friendsModal = document.getElementById('friends-modal');
+  var openFriendsModalBtn = document.getElementById('open-friends-modal-btn');
+  var closeFriendsModalBtn = document.getElementById('friends-modal-close');
 
   var friendsList = document.getElementById('friends-list');
   var receivedList = document.getElementById('received-list');
@@ -254,9 +258,7 @@ document.addEventListener('DOMContentLoaded', function () {
     left.style.minWidth = '0';
     left.style.flex = '1';
 
-    var av = document.createElement('span');
-    av.className = 'av sage';
-    av.textContent = getInitials(person.full_name, person.username);
+    var av = window.musicSpotAvatar.create(person.avatar_url || '', person.full_name, person.username, 'av sage');
 
     var txt = document.createElement('div');
     txt.style.minWidth = '0';
@@ -383,6 +385,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (countReceived) countReceived.textContent = String(received.length);
         if (countSent) countSent.textContent = String(sent.length);
         if (countRequests) countRequests.textContent = String(received.length + sent.length);
+        if (pendingBadge) {
+          if (received.length > 0) {
+            pendingBadge.textContent = String(received.length);
+            pendingBadge.classList.remove('d-none');
+          } else {
+            pendingBadge.textContent = '0';
+            pendingBadge.classList.add('d-none');
+          }
+        }
 
         // Friends list
         if (friends.length === 0) {
@@ -448,22 +459,68 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // Tab switching
+  function activateTab(target) {
+    if (!target || !panels[target]) return;
+    tabs.forEach(function (t) {
+      var active = t.getAttribute('data-tab') === target;
+      t.classList.toggle('on', active);
+      t.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    Object.keys(panels).forEach(function (key) {
+      if (panels[key]) {
+        panels[key].classList.toggle('d-none', key !== target);
+      }
+    });
+  }
+
   tabs.forEach(function (tab) {
     tab.addEventListener('click', function (e) {
       e.preventDefault();
-      var target = tab.getAttribute('data-tab');
-      tabs.forEach(function (t) {
-        var active = t === tab;
-        t.classList.toggle('on', active);
-        t.setAttribute('aria-selected', active ? 'true' : 'false');
-      });
-      Object.keys(panels).forEach(function (key) {
-        if (panels[key]) {
-          panels[key].classList.toggle('d-none', key !== target);
-        }
-      });
+      activateTab(tab.getAttribute('data-tab'));
     });
   });
+
+  // Friends popup modal open / close
+  function openFriendsModal(tabName) {
+    if (tabName) activateTab(tabName);
+    if (friendsModal) {
+      friendsModal.classList.remove('d-none');
+      document.body.classList.add('ms-modal-open');
+    }
+  }
+
+  function closeFriendsModal() {
+    if (friendsModal) {
+      friendsModal.classList.add('d-none');
+      document.body.classList.remove('ms-modal-open');
+    }
+  }
+
+  if (openFriendsModalBtn) {
+    openFriendsModalBtn.addEventListener('click', function () {
+      openFriendsModal();
+    });
+  }
+  if (closeFriendsModalBtn) {
+    closeFriendsModalBtn.addEventListener('click', closeFriendsModal);
+  }
+  if (friendsModal) {
+    friendsModal.addEventListener('click', function (e) {
+      if (e.target === friendsModal) closeFriendsModal();
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && friendsModal && !friendsModal.classList.contains('d-none')) {
+      closeFriendsModal();
+    }
+  });
+
+  // Allow deep-linking to tabs (e.g. friends.php?tab=requests from notification bell opens modal)
+  var urlParams = new URLSearchParams(window.location.search);
+  var requestedTab = (urlParams.get('tab') || window.location.hash.replace('#', '')).toLowerCase();
+  if (requestedTab === 'requests' || requestedTab === 'find' || requestedTab === 'friends') {
+    openFriendsModal(requestedTab);
+  }
 
   // Search as user types with a short 250ms delay
   if (searchInput) {
@@ -526,7 +583,12 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // Resume footer player only if it was playing when the note clip paused it
+  // While in a Group Listening room, unmute local audio instead of pausing/resuming others
   function resumeFooterIfNeeded() {
+    if (window.musicSpotRoom && typeof window.musicSpotRoom.isActive === 'function' && window.musicSpotRoom.isActive()) {
+      window.musicSpotRoom.muteForNoteClip(false);
+      return;
+    }
     if (footerWasPlaying && footerAudio) {
       footerWasPlaying = false;
       footerAudio.play().catch(function () {});
@@ -556,8 +618,11 @@ document.addEventListener('DOMContentLoaded', function () {
     var dur = Math.max(0, Number(song.duration) || 0);
     if (dur > 0 && start >= dur) start = 0;
 
-    // Pause footer player once before starting the clip
-    if (footerAudio && !footerAudio.paused) {
+    // While in a room, mute room audio locally ONLY (do NOT pause/send control to others)
+    if (window.musicSpotRoom && typeof window.musicSpotRoom.isActive === 'function' && window.musicSpotRoom.isActive()) {
+      window.musicSpotRoom.muteForNoteClip(true);
+    } else if (footerAudio && !footerAudio.paused) {
+      // Pause footer player once before starting the clip
       footerWasPlaying = true;
       footerAudio.pause();
     }
@@ -589,7 +654,9 @@ document.addEventListener('DOMContentLoaded', function () {
   function toggleNoteClip(song, startSec, uiTarget) {
     if (clipTargetUI === uiTarget && clipSongId === Number(song.id) && noteAudio.src) {
       if (noteAudio.paused) {
-        if (footerAudio && !footerAudio.paused) {
+        if (window.musicSpotRoom && typeof window.musicSpotRoom.isActive === 'function' && window.musicSpotRoom.isActive()) {
+          window.musicSpotRoom.muteForNoteClip(true);
+        } else if (footerAudio && !footerAudio.paused) {
           footerWasPlaying = true;
           footerAudio.pause();
         }
@@ -818,7 +885,7 @@ document.addEventListener('DOMContentLoaded', function () {
       fnPreviewText.classList.toggle('d-none', trimmed === '');
     }
     if (fnPreviewAvatar && myInfo) {
-      fnPreviewAvatar.textContent = getInitials(myInfo.full_name, myInfo.username);
+      window.musicSpotAvatar.fill(fnPreviewAvatar, myInfo.avatar_url || '', myInfo.full_name, myInfo.username);
     }
     if (fnSave) {
       fnSave.disabled = !(pickedSong && pickedSong.id);
@@ -912,11 +979,14 @@ document.addEventListener('DOMContentLoaded', function () {
     var avWrap = document.createElement('div');
     avWrap.className = 'ig-av-wrap';
 
-    var av = document.createElement('span');
-    av.className = 'ig-av'
-      + (options.isMine ? ' is-mine' : '')
-      + (options.hasNote ? ' has-note' : ' is-empty');
-    av.textContent = options.initials;
+    var av = window.musicSpotAvatar.create(
+      options.avatarUrl || '',
+      options.fullName || options.label,
+      options.username || '',
+      'ig-av'
+        + (options.isMine ? ' is-mine' : '')
+        + (options.hasNote ? ' has-note' : ' is-empty')
+    );
     avWrap.appendChild(av);
 
     // + badge when I have no active note; otherwise 🔥 streak badge (hidden if 0)
@@ -973,6 +1043,9 @@ document.addEventListener('DOMContentLoaded', function () {
       isMine: true,
       hasNote: Boolean(myActiveNote),
       songId: myActiveNote && myActiveNote.song ? myActiveNote.song.id : 0,
+      avatarUrl: myInfo.avatar_url || '',
+      fullName: myInfo.full_name || '',
+      username: myInfo.username || '',
       initials: getInitials(myInfo.full_name, myInfo.username),
       label: 'Your note',
       noteText: myActiveNote ? myActiveNote.note_text : '',
@@ -995,6 +1068,9 @@ document.addEventListener('DOMContentLoaded', function () {
         isMine: false,
         hasNote: true,
         songId: note.song ? note.song.id : 0,
+        avatarUrl: note.avatar_url || '',
+        fullName: note.full_name || '',
+        username: note.username || '',
         initials: getInitials(note.full_name, note.username),
         label: note.full_name || ('@' + note.username),
         noteText: note.note_text || '',
@@ -1056,7 +1132,9 @@ document.addEventListener('DOMContentLoaded', function () {
     activeFriendNote = note;
     closeAllNotePopups(false);
 
-    if (fnsAvatar) fnsAvatar.textContent = getInitials(note.full_name, note.username);
+    if (fnsAvatar) {
+      window.musicSpotAvatar.fill(fnsAvatar, note.avatar_url || '', note.full_name, note.username);
+    }
     if (fnsName) fnsName.textContent = note.full_name || ('@' + note.username);
     if (fnsTime) fnsTime.textContent = note.time_ago || 'Just now';
 

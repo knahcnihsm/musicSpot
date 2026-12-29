@@ -1,388 +1,352 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
-$pageTitle = 'Leaderboard';
+require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/streak.php';
+require_once __DIR__ . '/includes/avatar.php';
 
+// Build up to 2 uppercase initials from full name or username
+function getInitials(string $fullName, string $username): string
+{
+    $source = trim($fullName !== '' ? $fullName : $username);
+    if ($source === '') {
+        return '?';
+    }
+    $parts = preg_split('/\s+/', $source);
+    if (is_array($parts) && count($parts) >= 2) {
+        return mb_strtoupper(mb_substr($parts[0], 0, 1) . mb_substr($parts[1], 0, 1));
+    }
+    return mb_strtoupper(mb_substr($source, 0, 2));
+}
+
+// Format a day count cleanly (e.g. "1 day", "4 days")
+function formatDayCount(int $count): string
+{
+    return $count === 1 ? '1 day' : $count . ' days';
+}
+
+// Format the ranking score label for the selected tab
+function formatScoreLabel(int $score, string $period): string
+{
+    if ($period === 'all') {
+        return $score . '-day best';
+    }
+    return formatDayCount($score);
+}
+
+$me = (int) ($_SESSION['user_id'] ?? 0);
+
+// Validate period query parameter
+$period = strtolower(trim((string) ($_GET['period'] ?? 'week')));
+if (!in_array($period, ['week', 'month', 'all'], true)) {
+    $period = 'week';
+}
+
+$periodLabels = [
+    'week' => 'This Week',
+    'month' => 'This Month',
+    'all' => 'All Time',
+];
+$periodSubtitles = [
+    'week' => 'Distinct note days since Monday',
+    'month' => 'Distinct note days this calendar month',
+    'all' => 'Longest run of consecutive note days',
+];
+
+// Check required tables safely so missing SQL tables show a friendly message
+$hasFriendships = ($r = $conn->query("SHOW TABLES LIKE 'friendships'")) && $r->num_rows > 0;
+$hasFriendNotes = ($r = $conn->query("SHOW TABLES LIKE 'friend_notes'")) && $r->num_rows > 0;
+
+$friends = [];
+$rankings = [];
+$streakFriends = [];
+$myStreak = 0;
+$myRank = 0;
+$maxStreak = 0;
+$topThree = [];
+
+if ($hasFriendships && $hasFriendNotes && $me > 0) {
+    $hasAvatarCol = hasAvatarColumn($conn);
+    $avatarCol = $hasAvatarCol ? ', avatar_path' : '';
+    $uAvatarCol = $hasAvatarCol ? ', u.avatar_path' : '';
+
+    // Load my basic profile (never email or password)
+    $meStmt = $conn->prepare("SELECT id, full_name, username{$avatarCol} FROM users WHERE id = ? LIMIT 1");
+    $meStmt->bind_param('i', $me);
+    $meStmt->execute();
+    $meRow = $meStmt->get_result()->fetch_assoc();
+    $meStmt->close();
+
+    // Load my accepted friends in either direction (never email or password)
+    $fStmt = $conn->prepare(
+        "SELECT u.id, u.full_name, u.username{$uAvatarCol}
+         FROM friendships f
+         INNER JOIN users u ON u.id = IF(f.sender_id = ?, f.receiver_id, f.sender_id)
+         WHERE f.status = 'accepted' AND (f.sender_id = ? OR f.receiver_id = ?)
+         ORDER BY u.full_name ASC, u.username ASC"
+    );
+    $fStmt->bind_param('iii', $me, $me, $me);
+    $fStmt->execute();
+    $fRes = $fStmt->get_result();
+    while ($row = $fRes->fetch_assoc()) {
+        $friends[] = [
+            'id' => (int) $row['id'],
+            'full_name' => (string) $row['full_name'],
+            'username' => (string) $row['username'],
+            'avatar_path' => $row['avatar_path'] ?? null,
+        ];
+    }
+    $fStmt->close();
+
+    // Build list containing only me and my accepted friends
+    $participants = [];
+    if ($meRow) {
+        $participants[] = [
+            'id' => (int) $meRow['id'],
+            'full_name' => (string) $meRow['full_name'],
+            'username' => (string) $meRow['username'],
+            'avatar_path' => $meRow['avatar_path'] ?? null,
+            'is_me' => true,
+        ];
+    }
+    foreach ($friends as $friend) {
+        $participants[] = [
+            'id' => $friend['id'],
+            'full_name' => $friend['full_name'],
+            'username' => $friend['username'],
+            'avatar_path' => $friend['avatar_path'],
+            'is_me' => false,
+        ];
+    }
+
+    // Calculate score and current streak for each user using shared MySQL date functions
+    foreach ($participants as $user) {
+        $uid = $user['id'];
+        $displayName = trim($user['full_name'] !== '' ? $user['full_name'] : $user['username']);
+        $currentStreak = getNoteStreak($conn, $uid);
+
+        if ($period === 'week') {
+            $score = getNoteDaysThisWeek($conn, $uid);
+        } elseif ($period === 'month') {
+            $score = getNoteDaysThisMonth($conn, $uid);
+        } else {
+            $score = getLongestNoteStreak($conn, $uid);
+        }
+
+        if ($currentStreak > $maxStreak) {
+            $maxStreak = $currentStreak;
+        }
+
+        $entry = [
+            'id' => $uid,
+            'full_name' => $user['full_name'],
+            'username' => $user['username'],
+            'display_name' => $displayName,
+            'avatar_path' => $user['avatar_path'] ?? null,
+            'initials' => getInitials($user['full_name'], $user['username']),
+            'is_me' => $user['is_me'],
+            'score' => $score,
+            'streak' => $currentStreak,
+        ];
+
+        $rankings[] = $entry;
+        if ($user['is_me']) {
+            $myStreak = $currentStreak;
+        } else {
+            $streakFriends[] = $entry;
+        }
+    }
+
+    // Sort rankings: score DESC, current streak DESC, display name ASC
+    usort($rankings, function (array $a, array $b): int {
+        if ($a['score'] !== $b['score']) {
+            return $b['score'] <=> $a['score'];
+        }
+        if ($a['streak'] !== $b['streak']) {
+            return $b['streak'] <=> $a['streak'];
+        }
+        return strcasecmp($a['display_name'], $b['display_name']);
+    });
+
+    // Find my rank (1-indexed) and keep only Top 3 cards
+    foreach ($rankings as $index => $entry) {
+        if ($entry['is_me']) {
+            $myRank = $index + 1;
+            break;
+        }
+    }
+    $topThree = array_slice($rankings, 0, 3);
+
+    // Sort friends' streaks highest first, then name
+    usort($streakFriends, function (array $a, array $b): int {
+        if ($a['streak'] !== $b['streak']) {
+            return $b['streak'] <=> $a['streak'];
+        }
+        return strcasecmp($a['display_name'], $b['display_name']);
+    });
+}
+
+// Progress bar percentage for your streak (scales against top streak, minimum 7-day bar)
+$streakGoal = max(7, $maxStreak);
+$myStreakPercent = $myStreak > 0 ? min(100, (int) round(($myStreak / $streakGoal) * 100)) : 0;
+
+$pageTitle = 'Leaderboard';
 require_once __DIR__ . '/includes/header.php';
 ?>
 <main class="wrap">
-      <div class="d-none d-lg-block">
-        <div class="page-head">
-          <div>
-            <h1>Leaderboard</h1>
-            <p>
-              Consistent daily discovery streaks and balanced engagement scores
-              (capped daily to support healthy listening).
-            </p>
-          </div>
-          <div class="seg sm">
-            <a href="#" class="on">This Week</a><a href="#">This Month</a
-            ><a href="#">All Time</a>
-          </div>
+  <style>
+    .lb-streak-col {
+      border-top: 1px solid var(--line);
+      padding-top: 24px;
+    }
+    @media (min-width: 992px) {
+      .lb-streak-col {
+        border-top: 0;
+        padding-top: 0;
+        border-left: 1px solid var(--line);
+      }
+    }
+  </style>
+  <div class="page-head">
+    <div>
+      <h1>Leaderboard</h1>
+      <p>
+        Daily song note rankings and streaks among you and your friends.
+      </p>
+    </div>
+    <div class="seg sm" role="tablist" aria-label="Leaderboard period">
+      <a href="leaderboard.php?period=week" class="<?php echo $period === 'week' ? 'on' : ''; ?>">This Week</a>
+      <a href="leaderboard.php?period=month" class="<?php echo $period === 'month' ? 'on' : ''; ?>">This Month</a>
+      <a href="leaderboard.php?period=all" class="<?php echo $period === 'all' ? 'on' : ''; ?>">All Time</a>
+    </div>
+  </div>
+
+  <?php if (!$hasFriendships || !$hasFriendNotes): ?>
+    <div class="card-ms p-4 text-center">
+      <h2 class="mb-2" style="font-size: 18px">Leaderboard is not ready yet</h2>
+      <p class="s-sub mb-3">
+        Import <code>database/friendships.sql</code> and <code>database/friend_notes.sql</code> in phpMyAdmin to enable friend rankings and note streaks.
+      </p>
+      <a href="friends.php" class="btn-s btn-sm2">Go to Friends</a>
+    </div>
+  <?php elseif (empty($friends)): ?>
+    <div class="card-ms p-4 text-center">
+      <i class="bi bi-people" style="font-size: 32px; color: var(--gold)"></i>
+      <h2 class="mt-3 mb-2" style="font-size: 20px">No friends yet</h2>
+      <p class="s-sub mb-3">
+        Add friends to compare your daily song note rankings and streaks.
+      </p>
+      <a href="friends.php" class="btn-p">Find Friends</a>
+    </div>
+  <?php else: ?>
+    <div class="row gx-lg-5 gy-4">
+      <div class="col-12 col-lg-6 pe-lg-4">
+        <div class="pb-3 mb-4 border-bottom" style="border-color: var(--line) !important">
+          <h2 class="mb-1" style="font-size: 20px">Friends Rankings</h2>
+          <div class="s-sub"><?php echo htmlspecialchars($periodLabels[$period] . ' • ' . $periodSubtitles[$period], ENT_QUOTES, 'UTF-8'); ?></div>
         </div>
-        <h2
-          class="pb-3 mb-4 border-bottom"
-          style="border-color: var(--line) !important; font-size: 20px"
-        >
-          Friends Rankings
-        </h2>
-        <div class="row gx-5">
-          <div class="col-6 pe-4">
-            <div
-              class="d-flex justify-content-around text-center pb-4 border-bottom"
-              style="border-color: var(--line) !important"
-            >
-              <div>
+
+        <div class="d-flex justify-content-around text-center flex-wrap gap-3 pb-4 border-bottom" style="border-color: var(--line) !important">
+          <?php
+          $rankAvatarClasses = ['', 'gold', '', 'lav'];
+          foreach ($topThree as $index => $entry):
+              $rankNum = $index + 1;
+              $avClass = $rankAvatarClasses[$rankNum] ?? '';
+              $nameEsc = htmlspecialchars($entry['display_name'], ENT_QUOTES, 'UTF-8');
+              $initialsEsc = htmlspecialchars($entry['initials'], ENT_QUOTES, 'UTF-8');
+              $scoreText = formatScoreLabel($entry['score'], $period);
+          ?>
+            <div style="min-width: 110px; max-width: 160px">
+              <?php if ($rankNum === 1): ?>
                 <span
                   class="tag c-gold"
                   style="
-                    background: rgba(201, 168, 120, 0.25);
+                    background: var(--gold);
                     border-color: transparent;
                     color: #2a2112;
-                    background: var(--gold);
                   "
-                  >RANK #1</span
-                >
-                <div class="mt-1"><span class="av l52 gold">AJ</span></div>
-                <div
-                  class="s-title mt-2"
-                  style="font: 600 15px/20px var(--head); overflow: visible"
-                >
-                  AKASH J
-                </div>
-                <div class="mono c-gold">21-day streak</div>
-              </div>
-              <div>
-                <div class="mono muted mb-1">RANK #2</div>
-                <span class="av l52">AB</span>
-                <div
-                  class="s-title mt-2"
-                  style="font: 600 15px/20px var(--head); overflow: visible"
-                >
-                  ABDUL BASHITH M
-                </div>
-                <div class="mono muted">19-day streak</div>
-              </div>
-              <div>
+                >RANK #1</span>
+              <?php elseif ($rankNum === 3): ?>
                 <div class="mono c-gold mb-1">RANK #3</div>
-                <span class="av l52 lav">MG</span>
-                <div
-                  class="s-title mt-2"
-                  style="font: 600 15px/20px var(--head); overflow: visible"
-                >
-                  MONISH G
-                </div>
-                <div class="mono muted">16-day streak</div>
+              <?php else: ?>
+                <div class="mono muted mb-1">RANK #<?php echo $rankNum; ?></div>
+              <?php endif; ?>
+
+              <div class="mt-1">
+                <?php echo renderAvatar($entry['avatar_path'] ?? null, $entry['full_name'], $entry['username'], trim('av l52 ' . $avClass)); ?>
+              </div>
+
+              <div
+                class="s-title mt-2"
+                style="font: 600 15px/20px var(--head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap"
+                title="<?php echo $nameEsc; ?>"
+              >
+                <?php if ($entry['is_me']): ?>
+                  <?php echo $nameEsc; ?> <span class="muted" style="font-weight: 400">(You)</span>
+                <?php else: ?>
+                  <a href="friend-profile.php?id=<?php echo (int) $entry['id']; ?>" class="text-decoration-none" style="color: inherit">
+                    <?php echo $nameEsc; ?>
+                  </a>
+                <?php endif; ?>
+              </div>
+
+              <div class="mono <?php echo $rankNum === 1 ? 'c-gold' : 'muted'; ?>">
+                <?php echo htmlspecialchars($scoreText, ENT_QUOTES, 'UTF-8'); ?>
               </div>
             </div>
-            <div
-              class="d-flex justify-content-between align-items-center mt-4 mb-2"
-            >
-              <h2>Complete Rankings</h2>
-              <span class="mono c-sage">YOUR RANK: #4</span>
-            </div>
-            <table
-              class="table table-borderless align-middle mb-0"
-              style="--bs-table-bg: transparent; --bs-table-color: var(--tx)"
-            >
-              <thead>
-                <tr
-                  class="mono muted"
-                  style="
-                    border-bottom: 1px solid var(--line);
-                    border-top: 1px solid var(--line);
-                  "
-                >
-                  <th class="fw-normal">RANK</th>
-                  <th class="fw-normal">USER</th>
-                  <th class="fw-normal text-end">STREAK</th>
-                </tr>
-              </thead>
-              <tbody style="font-size: 14px">
-                <tr>
-                  <td class="mono c-gold">#1</td>
-                  <td><span>AKASH J</span></td>
-                  <td class="text-end mono c-gold">21 days</td>
-                </tr>
-                <tr>
-                  <td class="mono muted">#2</td>
-                  <td><span>ABDUL BASHITH M</span></td>
-                  <td class="text-end mono muted">19 days</td>
-                </tr>
-                <tr>
-                  <td class="mono c-gold">#3</td>
-                  <td><span>MONISH G</span></td>
-                  <td class="text-end mono c-gold">16 days</td>
-                </tr>
-                <tr style="background: var(--s2)">
-                  <td class="mono muted">#4</td>
-                  <td>
-                    <b class="s-title" style="font-size: 16px"
-                      >@mohankumar (You)</b
-                    >
-                  </td>
-                  <td class="text-end mono muted">14 days</td>
-                </tr>
-                <tr>
-                  <td class="mono muted">#5</td>
-                  <td><span>KOWSICK</span></td>
-                  <td class="text-end mono muted">11 days</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div
-            class="col-6 border-start ps-4"
-            style="border-color: var(--line) !important"
-          >
-            <h2 class="mb-4">Listening Streaks</h2>
-            <div class="d-flex justify-content-between align-items-center">
-              <span class="mono c-gold" style="letter-spacing: 0.5px"
-                >YOUR STREAK</span
-              ><i class="bi bi-fire c-gold" style="font-size: 20px"></i>
-            </div>
-            <div class="h1 my-2" style="font-size: 24px; line-height: 32px">
-              14 Days
-            </div>
-            <div class="track h8 mb-2">
-              <i class="gold" style="width: 70%"></i>
-            </div>
-            <div
-              class="s-sub pb-3 border-bottom"
-              style="border-color: var(--line) !important"
-            >
-              15 mins/day minimum • Healthy cap active
-            </div>
-            <div
-              class="s-title pt-3"
-              style="font-size: 16px; overflow: visible"
-            >
-              Friends’ Streaks
-            </div>
-            <div
-              class="d-flex justify-content-between align-items-center py-3 border-bottom"
-              style="border-color: var(--line) !important"
-            >
-              <span>AKASH J</span
-              ><span class="mono c-gold"
-                ><i class="bi bi-fire me-1"></i>21 days</span
-              >
-            </div>
-            <div
-              class="d-flex justify-content-between align-items-center py-3 border-bottom"
-              style="border-color: var(--line) !important"
-            >
-              <span>ABDUL BASHITH M</span
-              ><span class="mono c-gold"
-                ><i class="bi bi-fire me-1"></i>19 days</span
-              >
-            </div>
-            <div
-              class="d-flex justify-content-between align-items-center py-3 border-bottom"
-              style="border-color: var(--line) !important"
-            >
-              <span>MONISH G</span
-              ><span class="mono c-gold"
-                ><i class="bi bi-fire me-1"></i>16 days</span
-              >
-            </div>
-            <div
-              class="d-flex justify-content-between align-items-center py-3 border-bottom"
-              style="border-color: var(--line) !important"
-            >
-              <span>KOWSICK</span><span class="mono muted">11 days</span>
-            </div>
-            <div
-              class="d-flex justify-content-between align-items-center py-3 border-bottom"
-              style="border-color: var(--line) !important"
-            >
-              <span>NETHAJI V</span><span class="mono muted">9 days</span>
-            </div>
-            <div
-              class="d-flex justify-content-between align-items-center py-3 border-bottom"
-              style="border-color: var(--line) !important"
-            >
-              <span>PRABAGARAN A</span><span class="mono muted">6 days</span>
-            </div>
-          </div>
+          <?php endforeach; ?>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <span class="mono c-sage" style="font-size: 14px">Your rank: #<?php echo (int) $myRank; ?></span>
+          <a href="friends.php" class="s-sub text-decoration-none">Post a note <i class="bi bi-arrow-right ms-1"></i></a>
         </div>
       </div>
-      <div class="d-lg-none">
-        <div
-          class="page-head"
-          style="
-            display: block;
-            padding-top: 16px;
-            padding-bottom: 12px;
-            margin-bottom: 16px;
-          "
-        >
-          <h1>Leaderboard</h1>
-          <p>
-            Compare listening rankings and daily streaks across friends and all
-            users.
-          </p>
+
+      <div class="col-12 col-lg-6 lb-streak-col ps-lg-4">
+        <h2 class="mb-4" style="font-size: 20px">Note Streaks</h2>
+
+        <div class="d-flex justify-content-between align-items-center">
+          <span class="mono c-gold" style="letter-spacing: 0.5px">YOUR STREAK</span>
+          <i class="bi bi-fire c-gold" style="font-size: 20px"></i>
         </div>
-        <div class="d-flex gap-2 mb-2">
-          <a
-            href="#"
-            class="btn-sage btn-p flex-fill"
-            style="background: var(--sage)"
-            >Overall Rankings</a
-          ><a href="#" class="btn-s flex-fill">Friends Rankings</a>
+        <div class="h1 my-2" style="font-size: 24px; line-height: 32px">
+          <?php echo htmlspecialchars(formatDayCount($myStreak), ENT_QUOTES, 'UTF-8'); ?>
         </div>
-        <div class="seg sm sec">
-          <a href="#" class="on">Weekly</a><a href="#">Monthly</a
-          ><a href="#">Yearly</a>
+        <div class="track h8 mb-2">
+          <i class="gold" style="width: <?php echo (int) $myStreakPercent; ?>%"></i>
         </div>
-        <div
-          class="sec pb-3 border-bottom"
-          style="border-color: var(--line) !important"
-        >
-          <h2 class="sec-t">Top Three Users</h2>
+        <div class="s-sub pb-3 border-bottom" style="border-color: var(--line) !important">
+          Post 1 song note a day
+        </div>
+
+        <div class="s-title pt-3 mb-1" style="font-size: 16px; overflow: visible">
+          Friends' Streaks
+        </div>
+
+        <?php foreach ($streakFriends as $friend):
+            $fNameEsc = htmlspecialchars($friend['display_name'], ENT_QUOTES, 'UTF-8');
+            $fStreak = (int) $friend['streak'];
+            $fActive = $fStreak > 0;
+        ?>
           <div
-            class="d-flex justify-content-around text-center align-items-end"
-          >
-            <div>
-              <div class="mono muted">#2</div>
-              <span class="av l52">AB</span>
-              <div class="mt-1" style="font: 600 15px/20px var(--head)">
-                ABDUL BASHITH M
-              </div>
-              <div class="mono muted">2,140 pts</div>
-            </div>
-            <div>
-              <div class="mono c-gold">#1</div>
-              <span class="av l52 gold">AJ</span>
-              <div class="mt-1" style="font: 600 15px/20px var(--head)">
-                AKASH J
-              </div>
-              <div class="mono c-gold">2,480 pts</div>
-            </div>
-            <div>
-              <div class="mono c-gold">#3</div>
-              <span class="av l52 lav">MG</span>
-              <div class="mt-1" style="font: 600 15px/20px var(--head)">
-                MONISH G
-              </div>
-              <div class="mono c-gold">1,980 pts</div>
-            </div>
-          </div>
-        </div>
-        <div
-          class="sec pb-2 border-bottom"
-          style="border-color: var(--line) !important"
-        >
-          <h2 class="sec-t">Complete Ranking List</h2>
-          <div
-            class="d-flex align-items-center gap-3 py-2 border-bottom"
+            class="d-flex justify-content-between align-items-center py-3 border-bottom"
             style="border-color: var(--line) !important"
           >
-            <span class="mono c-gold" style="width: 20px">01</span
-            ><span class="av l40 gold">AJ</span
-            ><span class="flex-grow-1" style="font: 600 16px/20px var(--head)"
-              >AKASH J</span
-            ><span class="mono muted">2,480 pts</span>
+            <a
+              href="friend-profile.php?id=<?php echo (int) $friend['id']; ?>"
+              class="text-decoration-none"
+              style="color: var(--tx)"
+            >
+              <?php echo $fNameEsc; ?>
+            </a>
+            <span class="mono <?php echo $fActive ? 'c-gold' : 'muted'; ?>">
+              <?php if ($fActive): ?><i class="bi bi-fire me-1"></i><?php endif; ?>
+              <?php echo htmlspecialchars(formatDayCount($fStreak), ENT_QUOTES, 'UTF-8'); ?>
+            </span>
           </div>
-          <div
-            class="d-flex align-items-center gap-3 py-2 border-bottom"
-            style="border-color: var(--line) !important"
-          >
-            <span class="mono muted" style="width: 20px">02</span
-            ><span class="av l40">AB</span
-            ><span class="flex-grow-1" style="font: 600 16px/20px var(--head)"
-              >ABDUL BASHITH M</span
-            ><span class="mono muted">2,140 pts</span>
-          </div>
-          <div
-            class="d-flex align-items-center gap-3 py-2 border-bottom"
-            style="border-color: var(--line) !important"
-          >
-            <span class="mono c-gold" style="width: 20px">03</span
-            ><span class="av l40 lav">MG</span
-            ><span class="flex-grow-1" style="font: 600 16px/20px var(--head)"
-              >MONISH G</span
-            ><span class="mono muted">1,980 pts</span>
-          </div>
-          <div
-            class="d-flex align-items-center gap-3 py-2 rounded-3 px-2"
-            style="
-              background: var(--s2);
-              border-left: 3px solid var(--line);
-              margin-left: 0;
-            "
-          >
-            <span class="mono muted" style="width: 20px">04</span
-            ><span
-              class="flex-grow-1 s-title"
-              style="font: 600 16px/20px var(--head); margin-left: 36px"
-              >@mohankumar (You)</span
-            ><span class="mono c-sage">1,840 pts</span>
-          </div>
-        </div>
-        <h2 class="sec-t">Music Listening Streaks</h2>
-        <div class="d-flex gap-2 mb-3">
-          <a
-            href="#"
-            class="btn-p btn-sage flex-fill"
-            style="background: var(--sage); font-size: 12px; line-height: 16px"
-            >Complete Streak Ranking List</a
-          ><a
-            href="#"
-            class="btn-s flex-fill"
-            style="font-size: 12px; line-height: 16px"
-            >Friend Streak Ranking List</a
-          >
-        </div>
-        <div
-          class="d-flex align-items-center gap-3 py-2 rounded-3 px-2"
-          style="background: var(--s2); border-left: 3px solid var(--gold)"
-        >
-          <span
-            class="d-inline-flex align-items-center justify-content-center rounded-circle"
-            style="
-              width: 32px;
-              height: 32px;
-              background: var(--gold);
-              color: var(--bg);
-            "
-            ><i class="bi bi-fire"></i
-          ></span>
-          <div class="flex-grow-1">
-            <div style="font: 600 16px/20px var(--head)">@mohankumar (You)</div>
-            <div class="s-sub">15 mins daily goal met</div>
-          </div>
-          <span class="mono c-gold">14 days</span>
-        </div>
-        <div
-          class="d-flex align-items-center gap-3 py-2 border-bottom"
-          style="border-color: var(--line) !important"
-        >
-          <span
-            class="d-inline-flex align-items-center justify-content-center rounded-circle"
-            style="width: 32px; height: 32px; color: var(--gold)"
-            ><i class="bi bi-fire"></i
-          ></span>
-          <div class="flex-grow-1">
-            <div style="font: 600 16px/20px var(--head)">ABDUL BASHITH M</div>
-            <div class="s-sub">Active streak</div>
-          </div>
-          <span class="mono c-gold">19 days</span>
-        </div>
-        <div
-          class="d-flex align-items-center gap-3 py-2 border-bottom"
-          style="border-color: var(--line) !important"
-        >
-          <span
-            class="d-inline-flex align-items-center justify-content-center rounded-circle"
-            style="width: 32px; height: 32px; color: var(--gold)"
-            ><i class="bi bi-fire"></i
-          ></span>
-          <div class="flex-grow-1">
-            <div style="font: 600 16px/20px var(--head)">MONISH G</div>
-            <div class="s-sub">Active streak</div>
-          </div>
-          <span class="mono c-gold">11 days</span>
-        </div>
+        <?php endforeach; ?>
       </div>
-    </main>
+    </div>
+  <?php endif; ?>
+</main>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

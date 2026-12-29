@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/avatar.php';
 
 // Encode each path segment safely for spaces, Tamil text, and special characters
 function encodeMediaUrl(string $path): string
@@ -54,6 +55,7 @@ $hasLikes       = ($r = $conn->query("SHOW TABLES LIKE 'liked_songs'")) && $r->n
 $hasHiddenSongs = ($r = $conn->query("SHOW TABLES LIKE 'hidden_songs'")) && $r->num_rows > 0;
 $hasLhf         = ($r = $conn->query("SHOW TABLES LIKE 'liked_hidden_friends'")) && $r->num_rows > 0;
 $hasShowLiked   = ($r = $conn->query("SHOW COLUMNS FROM users LIKE 'show_liked_songs'")) && $r->num_rows > 0;
+$hasAvatarCol   = hasAvatarColumn($conn);
 
 // 1. Load accepted friends for the dropdown (no email or password)
 $friendsList = [];
@@ -100,10 +102,14 @@ if ($selectedFriendId > 0) {
     }
 
     if ($isFriend) {
-        $cols = $hasShowLiked
-            ? 'SELECT id, full_name, username, show_liked_songs FROM users WHERE id = ? LIMIT 1'
-            : 'SELECT id, full_name, username FROM users WHERE id = ? LIMIT 1';
-        $uStmt = $conn->prepare($cols);
+        $frCols = 'id, full_name, username';
+        if ($hasAvatarCol) {
+            $frCols .= ', avatar_path';
+        }
+        if ($hasShowLiked) {
+            $frCols .= ', show_liked_songs';
+        }
+        $uStmt = $conn->prepare("SELECT {$frCols} FROM users WHERE id = ? LIMIT 1");
         $uStmt->bind_param('i', $selectedFriendId);
         $uStmt->execute();
         $friendUser = $uStmt->get_result()->fetch_assoc();
@@ -116,8 +122,9 @@ if ($selectedFriendId > 0) {
 }
 
 // Load my basic profile (never email or password)
-$myUser = ['id' => $me, 'full_name' => '', 'username' => ''];
-$meStmt = $conn->prepare('SELECT id, full_name, username FROM users WHERE id = ? LIMIT 1');
+$myUser = ['id' => $me, 'full_name' => '', 'username' => '', 'avatar_path' => null];
+$meCols = $hasAvatarCol ? 'id, full_name, username, avatar_path' : 'id, full_name, username';
+$meStmt = $conn->prepare("SELECT {$meCols} FROM users WHERE id = ? LIMIT 1");
 $meStmt->bind_param('i', $me);
 $meStmt->execute();
 $meRow = $meStmt->get_result()->fetch_assoc();
@@ -423,7 +430,7 @@ require_once __DIR__ . '/includes/header.php';
     <!-- Top Score Row -->
     <div class="row sec pb-4 border-bottom align-items-center g-3" style="border-color: var(--line) !important">
       <div class="col-12 col-lg-4 d-flex align-items-center gap-3">
-        <span class="av l58 sage"><?php echo htmlspecialchars(getInitials((string) $myUser['full_name'], (string) $myUser['username']), ENT_QUOTES, 'UTF-8'); ?></span>
+        <?php echo renderAvatar($myUser['avatar_path'] ?? null, (string) $myUser['full_name'], (string) $myUser['username'], 'av l58 sage'); ?>
         <div style="min-width: 0">
           <div class="h2 text-truncate" style="font-size: 20px"><?php echo htmlspecialchars($myDisplay, ENT_QUOTES, 'UTF-8'); ?></div>
           <div class="s-sub c-sage">Top: <?php echo htmlspecialchars($myData['top_artist'], ENT_QUOTES, 'UTF-8'); ?> &bull; <?php echo $myData['total_plays']; ?> plays</div>
@@ -450,7 +457,7 @@ require_once __DIR__ . '/includes/header.php';
           <div class="h2 text-truncate" style="font-size: 20px"><?php echo htmlspecialchars($frDisplay, ENT_QUOTES, 'UTF-8'); ?></div>
           <div class="s-sub c-lav">Top: <?php echo htmlspecialchars($friendData['top_artist'], ENT_QUOTES, 'UTF-8'); ?> &bull; <?php echo $friendData['total_plays']; ?> plays</div>
         </div>
-        <span class="av l58 lav"><?php echo htmlspecialchars(getInitials((string) $friendUser['full_name'], (string) $friendUser['username']), ENT_QUOTES, 'UTF-8'); ?></span>
+        <?php echo renderAvatar($friendUser['avatar_path'] ?? null, (string) $friendUser['full_name'], (string) $friendUser['username'], 'av l58 lav'); ?>
       </div>
     </div>
 

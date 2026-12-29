@@ -407,6 +407,11 @@ document.addEventListener('DOMContentLoaded', function () {
   if (pdPlayAllBtn) {
     pdPlayAllBtn.addEventListener('click', function () {
       if (activePlaylist && activePlaylist.songs && activePlaylist.songs.length > 0) {
+        if (window.musicSpotRoom && typeof window.musicSpotRoom.isActive === 'function' && window.musicSpotRoom.isActive()) {
+          var ids = activePlaylist.songs.slice(0, 50).map(function (s) { return s.id; });
+          window.musicSpotRoom.queueAdd(ids);
+          return;
+        }
         playViaFooter(activePlaylist.songs[0], activePlaylist.songs);
       }
     });
@@ -937,6 +942,11 @@ document.addEventListener('DOMContentLoaded', function () {
   if (playAllLikedBtn) {
     playAllLikedBtn.addEventListener('click', function () {
       if (likedSongs.length > 0) {
+        if (window.musicSpotRoom && typeof window.musicSpotRoom.isActive === 'function' && window.musicSpotRoom.isActive()) {
+          var ids = likedSongs.slice(0, 50).map(function (s) { return s.id; });
+          window.musicSpotRoom.queueAdd(ids);
+          return;
+        }
         playViaFooter(likedSongs[0], likedSongs);
       }
     });

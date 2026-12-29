@@ -61,5 +61,7 @@
     </footer>
     <script src="assets/js/main.js" defer></script>
     <script src="assets/js/player.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/player.js'); ?>" defer></script>
+    <script src="assets/js/room-sync.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/room-sync.js'); ?>" defer></script>
+    <script src="assets/js/notifications.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/notifications.js'); ?>" defer></script>
   </body>
 </html>

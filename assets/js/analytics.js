@@ -75,7 +75,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var title = document.createElement('div');
     title.className = 's-title';
-    title.style.fontSize = '15px';
+    title.title = song.title;
     title.textContent = song.title;
 
     var subParts = [song.artist];
@@ -147,6 +147,7 @@ document.addEventListener('DOMContentLoaded', function () {
       row1.className = 'row1';
 
       var name = document.createElement('span');
+      name.title = g.name;
       name.textContent = g.name;
 
       var pct = document.createElement('b');
@@ -179,15 +180,15 @@ document.addEventListener('DOMContentLoaded', function () {
     artistsEl.innerHTML = '';
     artists.forEach(function (a, i) {
       var row = document.createElement('div');
-      row.className = 'line-row gap-2';
+      row.className = 'line-row';
 
       var name = document.createElement('span');
       name.className = 's-title text-truncate';
-      name.style.fontSize = '14px';
+      name.title = a.artist;
       name.textContent = (i + 1) + '. ' + a.artist;
 
       var meta = document.createElement('span');
-      meta.className = 'mono c-blue flex-shrink-0';
+      meta.className = 'mono c-blue';
       meta.textContent = a.play_count + (a.play_count === 1 ? ' play' : ' plays');
 
       row.appendChild(name);
@@ -280,11 +281,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (statTopSong && statTopSongNote) {
       if (s.most_played_song) {
+        var topNote = s.most_played_song.artist + ' \u2022 ' + s.most_played_song.play_count + (s.most_played_song.play_count === 1 ? ' play' : ' plays');
         statTopSong.textContent = s.most_played_song.title;
-        statTopSongNote.textContent = s.most_played_song.artist + ' \u2022 ' + s.most_played_song.play_count + (s.most_played_song.play_count === 1 ? ' play' : ' plays');
+        statTopSong.title = s.most_played_song.title;
+        statTopSongNote.textContent = topNote;
+        statTopSongNote.title = topNote;
       } else {
         statTopSong.textContent = 'None yet';
+        statTopSong.title = '';
         statTopSongNote.textContent = 'Play a song to start tracking';
+        statTopSongNote.title = '';
       }
     }
 

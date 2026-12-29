@@ -1,7 +1,37 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
-$pageTitle = 'Friends';
+require_once __DIR__ . '/config/db.php';
 
+// Ensure CSRF token exists for post uploads, likes, comments, and deletes
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrfToken = (string) $_SESSION['csrf_token'];
+
+// Check if logged-in user is already inside an active Group Listening room
+$activeRoomCode = '';
+$meId = (int) ($_SESSION['user_id'] ?? 0);
+$hasRooms = ($r = $conn->query("SHOW TABLES LIKE 'rooms'")) && $r->num_rows > 0;
+$hasMembers = ($r = $conn->query("SHOW TABLES LIKE 'room_members'")) && $r->num_rows > 0;
+if ($meId > 0 && $hasRooms && $hasMembers) {
+    $rs = $conn->prepare(
+        'SELECT r.code
+         FROM room_members rm
+         INNER JOIN rooms r ON r.id = rm.room_id
+         WHERE rm.user_id = ? AND r.is_active = 1
+         ORDER BY rm.last_seen DESC
+         LIMIT 1'
+    );
+    $rs->bind_param('i', $meId);
+    $rs->execute();
+    $rRow = $rs->get_result()->fetch_assoc();
+    $rs->close();
+    if ($rRow && !empty($rRow['code'])) {
+        $activeRoomCode = (string) $rRow['code'];
+    }
+}
+
+$pageTitle = 'Friends';
 require_once __DIR__ . '/includes/header.php';
 ?>
 <main class="wrap">
@@ -9,6 +39,19 @@ require_once __DIR__ . '/includes/header.php';
     <div>
       <h1>Friends</h1>
       <p>Connect with other MusicSpot listeners and manage your friend requests.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <button id="open-friends-modal-btn" type="button" class="btn-s position-relative">
+        <i class="bi bi-person-lines-fill"></i>Friends
+        <span id="friends-pending-badge" class="bell-badge position-static ms-1 d-none">0</span>
+      </button>
+      <a
+        id="friends-gl-btn"
+        href="<?php echo $activeRoomCode !== '' ? ('group-listening.php?code=' . rawurlencode($activeRoomCode)) : 'group-listening.php'; ?>"
+        class="<?php echo $activeRoomCode !== '' ? 'btn-p' : 'btn-s'; ?>"
+      >
+        <i class="bi bi-people-fill"></i><span id="friends-gl-label"><?php echo $activeRoomCode !== '' ? 'Return to room' : 'Group Listening'; ?></span>
+      </a>
     </div>
   </div>
 
@@ -26,64 +69,169 @@ require_once __DIR__ . '/includes/header.php';
     </div>
   </section>
 
-  <!-- Three tabs: Friends, Requests, Find People -->
-  <div class="tabs-ms" role="tablist" aria-label="Friends sections">
-    <a href="#friends" class="js-fr-tab on" data-tab="friends" role="tab" aria-selected="true" aria-controls="tab-friends">
-      Friends (<span id="count-friends">0</span>)
-    </a>
-    <a href="#requests" class="js-fr-tab" data-tab="requests" role="tab" aria-selected="false" aria-controls="tab-requests">
-      Requests (<span id="count-requests">0</span>)
-    </a>
-    <a href="#find" class="js-fr-tab" data-tab="find" role="tab" aria-selected="false" aria-controls="tab-find">
-      Find People
-    </a>
-  </div>
-
-  <!-- Tab 1: Friends -->
-  <section id="tab-friends" class="sec" role="tabpanel">
-    <div id="friends-list" class="card-ms p-3">
-      <p class="muted small mb-0">Loading friends&hellip;</p>
-    </div>
-  </section>
-
-  <!-- Tab 2: Requests (Received and Sent) -->
-  <section id="tab-requests" class="sec d-none" role="tabpanel">
-    <div class="row g-4">
-      <div class="col-12 col-lg-6">
-        <h2 class="sec-t" style="font-size: 18px">
-          Received (<span id="count-received">0</span>)
-        </h2>
-        <div id="received-list" class="card-ms p-3">
-          <p class="muted small mb-0">Loading received requests&hellip;</p>
-        </div>
+  <!-- Post & Audio Feed (below notes tray) -->
+  <section id="posts-section" class="sec" aria-label="Post and Audio feed" data-csrf="<?php echo htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h2 class="mb-0" style="font-size: 20px">Post &amp; Audio</h2>
+        <div class="s-sub">Share short videos or audio clips with your friends.</div>
       </div>
-      <div class="col-12 col-lg-6">
-        <h2 class="sec-t" style="font-size: 18px">
-          Sent (<span id="count-sent">0</span>)
-        </h2>
-        <div id="sent-list" class="card-ms p-3">
-          <p class="muted small mb-0">Loading sent requests&hellip;</p>
-        </div>
-      </div>
+      <button id="open-new-post-btn" type="button" class="btn-p">
+        <i class="bi bi-plus-lg"></i>New Post
+      </button>
     </div>
-  </section>
 
-  <!-- Tab 3: Find People -->
-  <section id="tab-find" class="sec d-none" role="tabpanel">
-    <div class="field mb-3" style="max-width: 460px">
-      <i class="bi bi-search" aria-hidden="true"></i>
-      <input
-        id="people-search-input"
-        type="search"
-        placeholder="Search by username or full name..."
-        aria-label="Search people by username or full name"
-      />
+    <div id="posts-alert" class="alert py-2 px-3 small d-none mb-3" role="alert"></div>
+    <div id="posts-feed" class="posts-feed">
+      <p class="muted small mb-0">Loading posts&hellip;</p>
     </div>
-    <div id="search-people-list" class="card-ms p-3">
-      <p class="muted small mb-0">Type a username or name to find people on MusicSpot.</p>
+    <div class="text-center mt-3">
+      <button id="posts-load-more" type="button" class="btn-s d-none">Load more</button>
     </div>
   </section>
 </main>
+
+<!-- Friends Popup Modal (Friends / Requests / Find People) -->
+<div id="friends-modal" class="ms-modal-backdrop d-none" role="dialog" aria-modal="true" aria-labelledby="friends-modal-title">
+  <div class="ms-modal" style="width: 720px; max-width: calc(100vw - 24px); max-height: 85vh">
+    <div class="ms-modal-head">
+      <h2 id="friends-modal-title" class="mb-0" style="font-size: 20px">Friends</h2>
+      <button id="friends-modal-close" type="button" class="btn btn-sm border-0 bg-transparent muted p-1" aria-label="Close friends modal">
+        <i class="bi bi-x-lg" style="font-size: 18px"></i>
+      </button>
+    </div>
+    <div class="ms-modal-body" style="overflow-y: auto">
+      <div class="tabs-ms mb-3" role="tablist" aria-label="Friends sections">
+        <a href="#friends" class="js-fr-tab on" data-tab="friends" role="tab" aria-selected="true" aria-controls="tab-friends">
+          Friends (<span id="count-friends">0</span>)
+        </a>
+        <a href="#requests" class="js-fr-tab" data-tab="requests" role="tab" aria-selected="false" aria-controls="tab-requests">
+          Requests (<span id="count-requests">0</span>)
+        </a>
+        <a href="#find" class="js-fr-tab" data-tab="find" role="tab" aria-selected="false" aria-controls="tab-find">
+          Find People
+        </a>
+      </div>
+
+      <!-- Tab 1: Friends -->
+      <section id="tab-friends" role="tabpanel">
+        <div id="friends-list">
+          <p class="muted small mb-0">Loading friends&hellip;</p>
+        </div>
+      </section>
+
+      <!-- Tab 2: Requests (Received and Sent) -->
+      <section id="tab-requests" class="d-none" role="tabpanel">
+        <div class="row g-4">
+          <div class="col-12 col-md-6">
+            <h3 class="sec-t mb-2" style="font-size: 16px">
+              Received (<span id="count-received">0</span>)
+            </h3>
+            <div id="received-list">
+              <p class="muted small mb-0">Loading received requests&hellip;</p>
+            </div>
+          </div>
+          <div class="col-12 col-md-6">
+            <h3 class="sec-t mb-2" style="font-size: 16px">
+              Sent (<span id="count-sent">0</span>)
+            </h3>
+            <div id="sent-list">
+              <p class="muted small mb-0">Loading sent requests&hellip;</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Find People -->
+      <section id="tab-find" class="d-none" role="tabpanel">
+        <div class="field mb-3">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input
+            id="people-search-input"
+            type="search"
+            placeholder="Search by username or full name..."
+            aria-label="Search people by username or full name"
+          />
+        </div>
+        <div id="search-people-list">
+          <p class="muted small mb-0">Type a username or name to find people on MusicSpot.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- New Post Modal (Video or Audio) -->
+<div id="new-post-modal" class="ms-modal-backdrop d-none" role="dialog" aria-modal="true" aria-labelledby="np-modal-title">
+  <div class="ms-modal" style="width: 560px; max-width: calc(100vw - 24px); max-height: 90vh">
+    <div class="ms-modal-head">
+      <h2 id="np-modal-title" class="mb-0" style="font-size: 20px">New Post</h2>
+      <button id="np-modal-close" type="button" class="btn btn-sm border-0 bg-transparent muted p-1" aria-label="Close modal">
+        <i class="bi bi-x-lg" style="font-size: 18px"></i>
+      </button>
+    </div>
+    <div class="ms-modal-body" style="overflow-y: auto">
+      <div id="np-error" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+
+      <!-- File Picker -->
+      <div class="mb-3">
+        <label class="flabel" for="np-file-input">Video or Audio File</label>
+        <input
+          id="np-file-input"
+          type="file"
+          class="inp"
+          accept="video/mp4,video/webm,audio/mpeg,audio/mp4,.mp4,.webm,.mp3,.m4a"
+        />
+        <div class="s-sub mt-1">Video: MP4/WebM (max 50 MB, max 60s) &bull; Audio: MP3/M4A (max 10 MB)</div>
+      </div>
+
+      <!-- Live Preview -->
+      <div id="np-preview-wrap" class="mb-3 d-none">
+        <video id="np-video-preview" class="w-100 rounded-3 d-none" style="max-height: 260px; background: #000" controls playsinline></video>
+        <audio id="np-audio-preview" class="w-100 d-none" controls></audio>
+        <div id="np-file-meta" class="mono muted small mt-1"></div>
+      </div>
+
+      <!-- Optional Caption -->
+      <div class="mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <label class="flabel mb-0" for="np-caption">Caption (optional)</label>
+          <span id="np-caption-count" class="mono muted" style="font-size: 11px">0/200</span>
+        </div>
+        <textarea id="np-caption" class="inp" rows="2" maxlength="200" placeholder="Say something about this clip..."></textarea>
+      </div>
+
+      <!-- Optional Song Tag -->
+      <div class="mb-3">
+        <label class="flabel" for="np-song-search">Tag a song (optional)</label>
+        <div id="np-song-picked" class="post-song-chip d-none mb-2">
+          <span id="np-song-picked-label" class="text-truncate"></span>
+          <button id="np-song-clear" type="button" class="btn btn-sm border-0 bg-transparent muted p-0 ms-2" aria-label="Remove tagged song">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+        <div class="field mb-2">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input id="np-song-search" type="search" placeholder="Search songs to tag..." aria-label="Search songs to tag" />
+        </div>
+        <div id="np-song-results" class="ms-scroll-list d-none" style="max-height: 150px"></div>
+      </div>
+
+      <!-- Upload Progress -->
+      <div id="np-progress-wrap" class="d-none mb-2">
+        <div class="d-flex justify-content-between small mono muted mb-1">
+          <span>Uploading&hellip;</span>
+          <span id="np-progress-pct">0%</span>
+        </div>
+        <div class="track h8"><i id="np-progress-bar" style="width: 0%"></i></div>
+      </div>
+    </div>
+    <div class="ms-modal-foot justify-content-end gap-2">
+      <button id="np-cancel-btn" type="button" class="btn-s">Cancel</button>
+      <button id="np-submit-btn" type="button" class="btn-p" disabled>Share Post</button>
+    </div>
+  </div>
+</div>
 
 <!-- My Active Note Centered Popup -->
 <div id="my-note-modal" class="ms-modal-backdrop d-none" role="dialog" aria-modal="true" aria-label="Your song note">
@@ -273,4 +421,5 @@ require_once __DIR__ . '/includes/header.php';
 </div>
 
 <script src="assets/js/friends.js?v=<?php echo (int) @filemtime(__DIR__ . '/assets/js/friends.js'); ?>" defer></script>
+<script src="assets/js/posts.js?v=<?php echo (int) @filemtime(__DIR__ . '/assets/js/posts.js'); ?>" defer></script>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

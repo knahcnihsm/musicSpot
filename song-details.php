@@ -1,6 +1,8 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/avatar.php';
+require_once __DIR__ . '/includes/moods.php';
 
 // Encode each path segment safely for spaces, Tamil text, and special characters
 function encodeMediaUrl(string $path): string
@@ -48,13 +50,40 @@ function renderFriendIcons(array $friends): string
         $id = (int) $friend['id'];
         $name = (string) ($friend['full_name'] !== '' ? $friend['full_name'] : $friend['username']);
         $safeName = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
-        $initials = htmlspecialchars(getInitials((string) $friend['full_name'], (string) $friend['username']), ENT_QUOTES, 'UTF-8');
+        $avatarUrl = getSafeAvatarUrl($friend['avatar_path'] ?? null);
         $colorClass = $styles[$idx % count($styles)];
         $classes = trim('av l28 ' . $colorClass);
 
-        $html .= '<a href="friend-profile.php?id=' . $id . '" class="' . $classes . '" title="' . $safeName . '" aria-label="' . $safeName . '">' . $initials . '</a> ';
+        if ($avatarUrl !== '') {
+            $inner = '<img src="' . htmlspecialchars($avatarUrl, ENT_QUOTES, 'UTF-8') . '" alt="' . $safeName . '" class="av-img" />';
+        } else {
+            $inner = htmlspecialchars(getAvatarInitials((string) $friend['full_name'], (string) $friend['username']), ENT_QUOTES, 'UTF-8');
+        }
+
+        $html .= '<a href="friend-profile.php?id=' . $id . '" class="' . $classes . '" title="' . $safeName . '" aria-label="' . $safeName . '">' . $inner . '</a> ';
     }
     return trim($html);
+}
+
+// Reusable renderer for mood chips on desktop and mobile layouts
+function renderMoodChips(array $allowedMoods, array $activeMoods, bool $hasMoodsTable): string
+{
+    if (!$hasMoodsTable) {
+        return '<span class="s-sub muted">Import <code>database/song_moods.sql</code> to tag moods.</span>';
+    }
+    $html = '<div class="chips">';
+    foreach ($allowedMoods as $mood) {
+        $isActive = in_array($mood, $activeMoods, true);
+        $safeMood = htmlspecialchars($mood, ENT_QUOTES, 'UTF-8');
+        $icon = getMoodIcon($mood);
+        $cls = $isActive ? 'mood-chip-btn js-sd-mood-chip on' : 'mood-chip-btn js-sd-mood-chip';
+        $pressed = $isActive ? 'true' : 'false';
+        $html .= '<button type="button" class="' . $cls . '" data-mood="' . $safeMood . '" aria-pressed="' . $pressed . '">'
+            . '<i class="bi ' . $icon . '"></i>' . $safeMood
+            . '</button>';
+    }
+    $html .= '</div>';
+    return $html;
 }
 
 $me = (int) ($_SESSION['user_id'] ?? 0);
@@ -64,6 +93,9 @@ $likedByFriends = [];
 $mostRepeatedByFriends = [];
 $isSongHiddenByMe = false;
 $hasHiddenSongs = ($r = $conn->query("SHOW TABLES LIKE 'hidden_songs'")) && $r->num_rows > 0;
+$hasMoods = hasMoodsTable($conn);
+$allowedMoods = getAllowedMoods();
+$songMoods = [];
 
 if ($songId > 0) {
     $stmt = $conn->prepare(
@@ -100,9 +132,22 @@ if ($songId > 0) {
             $hsChk->close();
         }
 
+        // Load logged-in user's private mood tags for this song
+        if ($hasMoods && $me > 0) {
+            $mdStmt = $conn->prepare('SELECT mood FROM song_moods WHERE user_id = ? AND song_id = ? ORDER BY mood ASC');
+            $mdStmt->bind_param('ii', $me, $songId);
+            $mdStmt->execute();
+            $mdRes = $mdStmt->get_result();
+            while ($mRow = $mdRes->fetch_assoc()) {
+                $songMoods[] = (string) $mRow['mood'];
+            }
+            $mdStmt->close();
+        }
+
         $hasFriendships = ($r = $conn->query("SHOW TABLES LIKE 'friendships'")) && $r->num_rows > 0;
         $hasShowLikedCol = ($r = $conn->query("SHOW COLUMNS FROM users LIKE 'show_liked_songs'")) && $r->num_rows > 0;
         $hasLhf = ($r = $conn->query("SHOW TABLES LIKE 'liked_hidden_friends'")) && $r->num_rows > 0;
+        $uAvatarSql = hasAvatarColumn($conn) ? ', u.avatar_path' : '';
 
         if ($hasFriendships && $me > 0) {
             // Liked by your friends (enforces show_liked_songs, liked_hidden_friends, and hidden_songs)
@@ -130,7 +175,7 @@ if ($songId > 0) {
                 $types .= 'i';
                 $params[] = $songId;
 
-                $lfSql = "SELECT u.id, u.full_name, u.username
+                $lfSql = "SELECT u.id, u.full_name, u.username{$uAvatarSql}
                           FROM liked_songs l
                           INNER JOIN users u ON u.id = l.user_id
                           INNER JOIN friendships f
@@ -160,7 +205,7 @@ if ($songId > 0) {
                     : '';
                 $hsWhere = $hasHiddenSongs ? ' AND hs.song_id IS NULL' : '';
 
-                $rfSql = "SELECT u.id, u.full_name, u.username, COUNT(ph.id) AS play_count
+                $rfSql = "SELECT u.id, u.full_name, u.username{$uAvatarSql}, COUNT(ph.id) AS play_count
                           FROM play_history ph
                           INNER JOIN users u ON u.id = ph.user_id
                           INNER JOIN friendships f
@@ -296,6 +341,10 @@ require_once __DIR__ . '/includes/header.php';
                     <?php echo renderFriendIcons($mostRepeatedByFriends); ?>
                   </div>
                 </div>
+                <div class="mt-3">
+                  <div class="s-sub mb-2">Mood &amp; Emotion (private)</div>
+                  <?php echo renderMoodChips($allowedMoods, $songMoods, $hasMoods); ?>
+                </div>
               </div>
             </div>
             <div class="d-flex justify-content-between align-items-center mt-4">
@@ -398,6 +447,10 @@ require_once __DIR__ . '/includes/header.php';
             <?php echo renderFriendIcons($mostRepeatedByFriends); ?>
           </div>
         </div>
+        <div class="pb-3 border-bottom mb-3" style="border-color: var(--line) !important">
+          <div class="s-sub mb-2">Mood &amp; Emotion (private)</div>
+          <?php echo renderMoodChips($allowedMoods, $songMoods, $hasMoods); ?>
+        </div>
         <div class="d-flex gap-2 mb-3">
           <a href="#" class="btn-s flex-fill js-sd-lyrics">Lyrics</a
           ><a
@@ -470,6 +523,66 @@ require_once __DIR__ . '/includes/header.php';
           <div class="ms-modal-foot">
             <button id="atp-cancel" type="button" class="btn-s">Cancel</button>
             <button id="atp-save" type="button" class="btn-p">Save</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Share Song Modal -->
+      <div id="sd-share-modal" class="ms-modal-backdrop d-none" role="dialog" aria-modal="true" aria-labelledby="sd-share-title">
+        <div class="ms-modal" style="width: 480px; max-width: calc(100vw - 24px)">
+          <div class="ms-modal-head">
+            <h2 id="sd-share-title" class="mb-0" style="font-size: 20px">Share Song</h2>
+            <button id="sd-share-close" type="button" class="btn btn-sm border-0 bg-transparent muted p-1" aria-label="Close modal">
+              <i class="bi bi-x-lg" style="font-size: 18px"></i>
+            </button>
+          </div>
+          <div class="ms-modal-body">
+            <div id="sd-share-error" class="alert alert-danger py-2 px-3 small d-none" role="alert"></div>
+
+            <!-- Song preview -->
+            <div class="d-flex align-items-center gap-3 p-2 rounded-3 mb-3" style="background: var(--s2)">
+              <span
+                class="cv cv48 <?php echo $song['cover_url'] !== '' ? '' : 'a'; ?> flex-shrink-0"
+                style="<?php echo $coverStyle; ?>"
+              ></span>
+              <div style="min-width: 0; flex: 1">
+                <div class="s-title text-truncate" style="font-size: 15px"><?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?></div>
+                <div class="s-sub text-truncate"><?php echo htmlspecialchars($song['artist'], ENT_QUOTES, 'UTF-8'); ?></div>
+              </div>
+            </div>
+
+            <!-- Optional message with 0/100 counter -->
+            <div class="mb-3">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <label class="flabel mb-0" for="sd-share-msg">Message (optional)</label>
+                <span id="sd-share-count" class="mono muted" style="font-size: 11px">0/100</span>
+              </div>
+              <input
+                id="sd-share-msg"
+                type="text"
+                class="inp"
+                maxlength="100"
+                placeholder="Write a short note..."
+              />
+            </div>
+
+            <!-- Searchable friends list -->
+            <div class="field mb-2">
+              <i class="bi bi-search" aria-hidden="true"></i>
+              <input id="sd-share-search" type="search" placeholder="Search friends..." aria-label="Search friends to share with" />
+            </div>
+            <div id="sd-share-friends" class="ms-scroll-list" style="max-height: 220px">
+              <p class="muted small text-center py-3 mb-0">Loading friends&hellip;</p>
+            </div>
+          </div>
+          <div class="ms-modal-foot justify-content-between align-items-center flex-wrap gap-2">
+            <button id="sd-share-copy" type="button" class="btn-s">
+              <i class="bi bi-link-45deg"></i>Copy link
+            </button>
+            <div class="d-flex gap-2">
+              <button id="sd-share-cancel" type="button" class="btn-s">Cancel</button>
+              <button id="sd-share-send" type="button" class="btn-p" disabled>Send</button>
+            </div>
           </div>
         </div>
       </div>
@@ -764,13 +877,259 @@ require_once __DIR__ . '/includes/header.php';
             });
           }
 
-          // --- Share & Lyrics Coming Soon ---
+          // --- Share Song Modal (never interrupts playback or a group room) ---
+          var shareModal = document.getElementById('sd-share-modal');
+          var shareClose = document.getElementById('sd-share-close');
+          var shareCancel = document.getElementById('sd-share-cancel');
+          var shareSend = document.getElementById('sd-share-send');
+          var shareCopy = document.getElementById('sd-share-copy');
+          var shareError = document.getElementById('sd-share-error');
+          var shareMsg = document.getElementById('sd-share-msg');
+          var shareCount = document.getElementById('sd-share-count');
+          var shareSearch = document.getElementById('sd-share-search');
+          var shareList = document.getElementById('sd-share-friends');
+          var shareFriends = [];
+          var shareSelected = new Set();
+
+          function setShareError(msg) {
+            if (!shareError) return;
+            if (!msg) {
+              shareError.textContent = '';
+              shareError.classList.add('d-none');
+            } else {
+              shareError.textContent = msg;
+              shareError.classList.remove('d-none');
+            }
+          }
+
+          function updateShareSendState() {
+            if (shareSend) {
+              shareSend.disabled = (shareSelected.size === 0);
+              shareSend.textContent = shareSelected.size > 0
+                ? ('Send (' + shareSelected.size + ')')
+                : 'Send';
+            }
+          }
+
+          function renderShareFriends() {
+            if (!shareList) return;
+            shareList.textContent = '';
+            var q = shareSearch ? shareSearch.value.trim().toLowerCase() : '';
+            var filtered = shareFriends.filter(function (f) {
+              if (q === '') return true;
+              return (f.full_name || '').toLowerCase().indexOf(q) !== -1 ||
+                (f.username || '').toLowerCase().indexOf(q) !== -1;
+            });
+
+            if (shareFriends.length === 0) {
+              var none = document.createElement('p');
+              none.className = 'muted small text-center py-3 mb-0';
+              none.textContent = 'You have no accepted friends to share with yet.';
+              shareList.appendChild(none);
+              return;
+            }
+            if (filtered.length === 0) {
+              var empty = document.createElement('p');
+              empty.className = 'muted small text-center py-3 mb-0';
+              empty.textContent = 'No matching friends.';
+              shareList.appendChild(empty);
+              return;
+            }
+
+            filtered.forEach(function (fr) {
+              var fid = Number(fr.user_id);
+              var label = document.createElement('label');
+              label.className = 'd-flex align-items-center justify-content-between gap-2 py-2 px-1 border-bottom';
+              label.style.borderColor = 'var(--line)';
+              label.style.cursor = 'pointer';
+
+              var left = document.createElement('div');
+              left.className = 'd-flex align-items-center gap-2 min-w-0';
+              var av = window.musicSpotAvatar.create(
+                fr.avatar_url || '',
+                fr.full_name,
+                fr.username,
+                'av l36 sage flex-shrink-0'
+              );
+              var txt = document.createElement('div');
+              txt.style.minWidth = '0';
+              var name = document.createElement('div');
+              name.className = 's-title text-truncate';
+              name.style.fontSize = '14px';
+              name.textContent = fr.full_name || fr.username;
+              var uname = document.createElement('div');
+              uname.className = 's-sub text-truncate';
+              uname.textContent = '@' + fr.username;
+              txt.appendChild(name);
+              txt.appendChild(uname);
+              left.appendChild(av);
+              left.appendChild(txt);
+
+              var cb = document.createElement('input');
+              cb.type = 'checkbox';
+              cb.className = 'form-check-input m-0 flex-shrink-0';
+              cb.checked = shareSelected.has(fid);
+              cb.addEventListener('change', function () {
+                setShareError('');
+                if (cb.checked) {
+                  if (shareSelected.size >= 20) {
+                    cb.checked = false;
+                    setShareError('You can share with up to 20 friends at once.');
+                    return;
+                  }
+                  shareSelected.add(fid);
+                } else {
+                  shareSelected.delete(fid);
+                }
+                updateShareSendState();
+              });
+
+              label.appendChild(left);
+              label.appendChild(cb);
+              shareList.appendChild(label);
+            });
+          }
+
+          function openShareModal() {
+            if (!shareModal) return;
+            setShareError('');
+            shareSelected.clear();
+            if (shareMsg) shareMsg.value = '';
+            if (shareCount) shareCount.textContent = '0/100';
+            if (shareSearch) shareSearch.value = '';
+            updateShareSendState();
+
+            shareModal.classList.remove('d-none');
+            document.body.classList.add('ms-modal-open');
+
+            if (shareList) {
+              shareList.textContent = '';
+              var ld = document.createElement('p');
+              ld.className = 'muted small text-center py-3 mb-0';
+              ld.textContent = 'Loading friends...';
+              shareList.appendChild(ld);
+            }
+
+            fetch('api/friends.php?action=list')
+              .then(function (res) { return res.json(); })
+              .then(function (data) {
+                if (!data || !data.ok) {
+                  setShareError((data && data.error) ? data.error : 'Could not load friends.');
+                  return;
+                }
+                shareFriends = Array.isArray(data.friends) ? data.friends : [];
+                renderShareFriends();
+              })
+              .catch(function () {
+                setShareError('Could not load friends right now.');
+              });
+          }
+
+          function closeShareModal() {
+            if (shareModal) shareModal.classList.add('d-none');
+            document.body.classList.remove('ms-modal-open');
+          }
+
+          function copyTextFallback(text) {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            var ok = false;
+            try {
+              ok = document.execCommand('copy');
+            } catch (err) {
+              ok = false;
+            }
+            document.body.removeChild(ta);
+            return ok;
+          }
+
           document.querySelectorAll('.js-sd-share').forEach(function (btn) {
             btn.addEventListener('click', function (e) {
               e.preventDefault();
-              showMsg('Share Feature Coming Soon');
+              openShareModal();
             });
           });
+          if (shareClose) shareClose.addEventListener('click', closeShareModal);
+          if (shareCancel) shareCancel.addEventListener('click', closeShareModal);
+          if (shareModal) {
+            shareModal.addEventListener('click', function (e) {
+              if (e.target === shareModal) closeShareModal();
+            });
+          }
+          document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && shareModal && !shareModal.classList.contains('d-none')) {
+              closeShareModal();
+            }
+          });
+          if (shareMsg && shareCount) {
+            shareMsg.addEventListener('input', function () {
+              shareCount.textContent = shareMsg.value.length + '/100';
+            });
+          }
+          if (shareSearch) {
+            shareSearch.addEventListener('input', renderShareFriends);
+          }
+          if (shareCopy) {
+            shareCopy.addEventListener('click', function () {
+              var shareUrl = new URL('song-details.php?id=' + encodeURIComponent(song.id), window.location.href).href;
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareUrl)
+                  .then(function () { showMsg('Link copied!'); })
+                  .catch(function () {
+                    if (copyTextFallback(shareUrl)) {
+                      showMsg('Link copied!');
+                    } else {
+                      window.prompt('Copy this song link:', shareUrl);
+                    }
+                  });
+              } else if (copyTextFallback(shareUrl)) {
+                showMsg('Link copied!');
+              } else {
+                window.prompt('Copy this song link:', shareUrl);
+              }
+            });
+          }
+          if (shareSend) {
+            shareSend.addEventListener('click', function () {
+              if (shareSelected.size === 0) return;
+              setShareError('');
+              shareSend.disabled = true;
+
+              var body = new URLSearchParams();
+              body.append('action', 'share');
+              body.append('song_id', String(song.id));
+              body.append('message', shareMsg ? shareMsg.value.trim() : '');
+              shareSelected.forEach(function (fid) {
+                body.append('friend_ids[]', String(fid));
+              });
+
+              fetch('api/notifications.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+              })
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                  if (!data || !data.ok) {
+                    updateShareSendState();
+                    setShareError((data && data.error) ? data.error : 'Could not share song.');
+                    return;
+                  }
+                  closeShareModal();
+                  showMsg(data.message || 'Shared');
+                })
+                .catch(function () {
+                  updateShareSendState();
+                  setShareError('Network error. Please try again.');
+                });
+            });
+          }
 
           // --- Hide from friends / Show to friends toggle ---
           function syncHideSongUI(hidden) {
@@ -813,6 +1172,53 @@ require_once __DIR__ . '/includes/header.php';
             btn.addEventListener('click', function (e) {
               e.preventDefault();
               showMsg('Lyrics Coming Soon');
+            });
+          });
+
+          // --- Mood & Emotion chips toggle (private per user) ---
+          function syncMoodChipsUI(activeList) {
+            var activeSet = new Set(Array.isArray(activeList) ? activeList : []);
+            document.querySelectorAll('.js-sd-mood-chip').forEach(function (chip) {
+              var m = chip.getAttribute('data-mood') || '';
+              var on = activeSet.has(m);
+              chip.classList.toggle('on', on);
+              chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+            });
+          }
+
+          document.querySelectorAll('.js-sd-mood-chip').forEach(function (chip) {
+            chip.addEventListener('click', function () {
+              var mood = chip.getAttribute('data-mood') || '';
+              var isOn = chip.classList.contains('on');
+              var action = isOn ? 'remove' : 'add';
+
+              var sameChips = document.querySelectorAll('.js-sd-mood-chip[data-mood="' + mood + '"]');
+              sameChips.forEach(function (el) { el.disabled = true; });
+
+              var body = new URLSearchParams({
+                action: action,
+                song_id: String(song.id),
+                mood: mood
+              });
+              fetch('api/moods.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+              })
+                .then(function (res) { return res.json(); })
+                .then(function (data) {
+                  sameChips.forEach(function (el) { el.disabled = false; });
+                  if (!data || !data.ok) {
+                    showMsg((data && data.error) ? data.error : 'Could not update mood.');
+                    return;
+                  }
+                  syncMoodChipsUI(data.moods || []);
+                  showMsg(data.message || 'Mood updated.');
+                })
+                .catch(function () {
+                  sameChips.forEach(function (el) { el.disabled = false; });
+                  showMsg('Network error. Please try again.');
+                });
             });
           });
         });

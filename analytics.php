@@ -4,7 +4,7 @@ $pageTitle = 'Music Analytics';
 
 require_once __DIR__ . '/includes/header.php';
 ?>
-<main class="wrap">
+<main class="wrap analytics-page">
   <div class="page-head">
     <div>
       <h1>Music Analytics</h1>
@@ -19,120 +19,158 @@ require_once __DIR__ . '/includes/header.php';
     </div>
   </div>
 
-  <div id="analytics-status" class="alert alert-warning py-2 px-3 small d-none" role="status"></div>
+  <div id="analytics-status" class="alert alert-warning py-2 px-3 small d-none mb-3" role="status"></div>
 
   <!-- 1. Dynamic Statistics Cards -->
-  <div class="row statrow gx-4 gy-3">
-    <div class="col-6 col-lg-3 stat">
-      <div class="k">Total minutes</div>
-      <div id="stat-minutes" class="v c-blue">&ndash;</div>
-      <div id="stat-growth" class="n muted">Loading&hellip;</div>
+  <section class="an-section" aria-label="Summary statistics">
+    <div class="an-stats-grid">
+      <div class="an-stat-card">
+        <div class="k">Total minutes</div>
+        <div id="stat-minutes" class="v c-blue">&ndash;</div>
+        <div id="stat-growth" class="n muted">Loading&hellip;</div>
+      </div>
+      <div class="an-stat-card">
+        <div class="k">Unique tracks</div>
+        <div id="stat-unique" class="v c-lav">&ndash;</div>
+        <div id="stat-plays" class="n muted">Loading&hellip;</div>
+      </div>
+      <div class="an-stat-card">
+        <div class="k">Repeat rate</div>
+        <div id="stat-repeat" class="v">&ndash;</div>
+        <div id="stat-repeat-note" class="n muted">Share of repeated plays</div>
+      </div>
+      <div class="an-stat-card">
+        <div class="k">Most played song</div>
+        <div class="v c-gold">
+          <span id="stat-top-song" class="an-stat-song-title">&ndash;</span>
+        </div>
+        <div id="stat-top-song-note" class="n muted">Loading&hellip;</div>
+      </div>
     </div>
-    <div class="col-6 col-lg-3 stat">
-      <div class="k">Unique tracks</div>
-      <div id="stat-unique" class="v c-lav">&ndash;</div>
-      <div id="stat-plays" class="n muted">Loading&hellip;</div>
-    </div>
-    <div class="col-6 col-lg-3 stat">
-      <div class="k">Repeat rate</div>
-      <div id="stat-repeat" class="v">&ndash;</div>
-      <div id="stat-repeat-note" class="n muted">Share of repeated plays</div>
-    </div>
-    <div class="col-6 col-lg-3 stat">
-      <div class="k">Most played song</div>
-      <div id="stat-top-song" class="v c-gold text-truncate" style="font-size: 20px; line-height: 30px">&ndash;</div>
-      <div id="stat-top-song-note" class="n muted text-truncate">Loading&hellip;</div>
-    </div>
-  </div>
+  </section>
 
   <!-- 2. Listening Chart & Genres -->
-  <div class="row gx-5 gy-4 sec">
-    <div class="col-12 col-lg-6">
-      <div class="d-flex justify-content-between align-items-center mb-1">
-        <h2 id="chart-title">Monthly Listening Statistics</h2>
-        <span id="chart-avg" class="mono c-blue">Avg 0 min/day</span>
+  <section class="an-section an-grid-2" aria-label="Listening chart and genres">
+    <div class="an-panel">
+      <div class="an-panel-head an-panel-head-sub">
+        <div class="an-panel-title-wrap">
+          <h2 id="chart-title">Monthly Listening Statistics</h2>
+          <div id="chart-subtitle" class="an-panel-sub">Minutes listened per day</div>
+        </div>
+        <span id="chart-avg" class="mono c-blue an-panel-meta">Avg 0 min/day</span>
       </div>
-      <div id="chart-subtitle" class="s-sub mb-3">Minutes listened per day</div>
-      <div style="position: relative; height: 220px; width: 100%">
-        <canvas id="listening-chart" aria-label="Listening statistics chart" role="img"></canvas>
+      <div class="an-panel-body">
+        <div class="an-chart-wrap">
+          <canvas id="listening-chart" aria-label="Listening statistics chart" role="img"></canvas>
+        </div>
       </div>
     </div>
 
-    <div class="col-12 col-lg-6">
-      <div class="d-flex justify-content-between align-items-center">
-        <h2>Most Listened Music Genres</h2>
-        <span id="genres-count" class="mono muted">0 Genres</span>
+    <div class="an-panel">
+      <div class="an-panel-head an-panel-head-sub">
+        <div class="an-panel-title-wrap">
+          <h2>Most Listened Music Genres</h2>
+          <div class="an-panel-sub">Share of total plays by genre</div>
+        </div>
+        <span id="genres-count" class="mono muted an-panel-meta">0 Genres</span>
       </div>
-      <div class="s-sub mb-3">Share of total plays by genre</div>
-      <div id="genres-container">
-        <p class="muted small mb-0">Loading&hellip;</p>
+      <div class="an-panel-body">
+        <div id="genres-container" class="an-genres-list">
+          <p class="muted small mb-0">Loading&hellip;</p>
+        </div>
       </div>
     </div>
-  </div>
+  </section>
 
   <!-- 3. Most Listened / Most Liked / Most Repeated Songs -->
-  <div class="row gx-5 gy-4 sec">
-    <div class="col-12 col-lg-4">
-      <h2 class="sec-t">Most Listened Songs</h2>
-      <div id="most-listened-list">
-        <p class="muted small mb-0">Loading&hellip;</p>
+  <section class="an-section an-grid-3" aria-label="Top songs breakdown">
+    <div class="an-panel">
+      <div class="an-panel-head an-panel-head-inline">
+        <h2>Most Listened Songs</h2>
+      </div>
+      <div class="an-panel-body">
+        <div id="most-listened-list" class="an-song-list">
+          <p class="muted small mb-0">Loading&hellip;</p>
+        </div>
       </div>
     </div>
-    <div class="col-12 col-lg-4">
-      <h2 class="sec-t">Most Liked Songs</h2>
-      <div id="most-liked-list">
-        <p class="muted small mb-0">Loading&hellip;</p>
-      </div>
-    </div>
-    <div class="col-12 col-lg-4">
-      <h2 class="sec-t">Most Repeated Songs</h2>
-      <div id="most-repeated-list">
-        <p class="muted small mb-0">Loading&hellip;</p>
-      </div>
-    </div>
-  </div>
 
-  <!-- 4. Most Listened Artists & Recently Played Songs -->
-  <div class="row gx-5 gy-4 sec">
-    <div class="col-12 col-lg-4">
-      <h2 class="sec-t">Most Listened Artists</h2>
-      <div id="most-listened-artists">
-        <p class="muted small mb-0">Loading&hellip;</p>
+    <div class="an-panel">
+      <div class="an-panel-head an-panel-head-inline">
+        <h2>Most Liked Songs</h2>
+      </div>
+      <div class="an-panel-body">
+        <div id="most-liked-list" class="an-song-list">
+          <p class="muted small mb-0">Loading&hellip;</p>
+        </div>
       </div>
     </div>
-    <div class="col-12 col-lg-8">
-      <div class="d-flex justify-content-between align-items-center sec-t">
+
+    <div class="an-panel">
+      <div class="an-panel-head an-panel-head-inline">
+        <h2>Most Repeated Songs</h2>
+      </div>
+      <div class="an-panel-body">
+        <div id="most-repeated-list" class="an-song-list">
+          <p class="muted small mb-0">Loading&hellip;</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Most Listened Artists (1/3) & Recently Played Songs (2/3) -->
+  <section class="an-section an-grid-1-2" aria-label="Artists and recent history">
+    <div class="an-panel">
+      <div class="an-panel-head an-panel-head-inline">
+        <h2>Most Listened Artists</h2>
+      </div>
+      <div class="an-panel-body">
+        <div id="most-listened-artists" class="an-artists-list">
+          <p class="muted small mb-0">Loading&hellip;</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="an-panel">
+      <div class="an-panel-head an-panel-head-inline">
         <h2>Recently Played Songs</h2>
-        <span class="mono muted">LIVE HISTORY</span>
+        <span class="mono muted an-panel-meta">LIVE HISTORY</span>
       </div>
-      <div id="recently-played-list">
-        <p class="muted small mb-0">Loading&hellip;</p>
+      <div class="an-panel-body">
+        <div id="recently-played-list" class="an-song-list">
+          <p class="muted small mb-0">Loading&hellip;</p>
+        </div>
       </div>
     </div>
-  </div>
+  </section>
 
   <!-- 5. Previous Years' Favourites & Most Played of the Year -->
-  <div class="row gx-5 gy-4 sec">
-    <div class="col-12 col-lg-6">
-      <div class="d-flex justify-content-between align-items-center sec-t">
+  <section class="an-section an-grid-2" aria-label="Yearly favorites">
+    <div class="an-panel">
+      <div class="an-panel-head an-panel-head-inline">
         <h2>Previous Years&rsquo; Favourite Songs</h2>
-        <span class="tag">History</span>
+        <span class="tag an-panel-meta">History</span>
       </div>
-      <div id="prev-years-list">
-        <p class="muted small mb-0">Loading&hellip;</p>
+      <div class="an-panel-body">
+        <div id="prev-years-list" class="an-song-list">
+          <p class="muted small mb-0">Loading&hellip;</p>
+        </div>
       </div>
     </div>
-    <div class="col-12 col-lg-6">
-      <div class="d-flex justify-content-between align-items-center sec-t">
+
+    <div class="an-panel">
+      <div class="an-panel-head an-panel-head-inline">
         <h2 id="top-year-heading">Most Played Songs of the Year (<?php echo date('Y'); ?>)</h2>
-        <span class="tag c-sage"><?php echo date('Y'); ?></span>
+        <span class="tag c-sage an-panel-meta"><?php echo date('Y'); ?></span>
       </div>
-      <div id="top-year-list">
-        <p class="muted small mb-0">Loading&hellip;</p>
+      <div class="an-panel-body">
+        <div id="top-year-list" class="an-song-list">
+          <p class="muted small mb-0">Loading&hellip;</p>
+        </div>
       </div>
     </div>
-  </div>
+  </section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
-<script src="assets/js/analytics.js" defer></script>
+<script src="assets/js/analytics.js?v=<?php echo (int) @filemtime(__DIR__ . '/assets/js/analytics.js'); ?>" defer></script>
 <?php require_once __DIR__ . '/includes/footer.php'; ?>

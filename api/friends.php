@@ -10,9 +10,12 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/avatar.php';
+require_once __DIR__ . '/../includes/notifications.php';
 
 $me = (int) $_SESSION['user_id'];
 $action = strtolower(trim((string) ($_REQUEST['action'] ?? '')));
+$avatarSelect = hasAvatarColumn($conn) ? ', u.avatar_path' : '';
 
 // Make sure the friendships table exists before running queries
 $tableCheck = $conn->query("SHOW TABLES LIKE 'friendships'");
@@ -62,7 +65,7 @@ if ($action === 'list') {
     // Accepted friends (user can be either sender or receiver)
     $friends = [];
     $stmt = $conn->prepare(
-        "SELECT f.id AS friendship_id, u.id AS user_id, u.full_name, u.username
+        "SELECT f.id AS friendship_id, u.id AS user_id, u.full_name, u.username{$avatarSelect}
          FROM friendships f
          INNER JOIN users u ON u.id = IF(f.sender_id = ?, f.receiver_id, f.sender_id)
          WHERE f.status = 'accepted' AND (f.sender_id = ? OR f.receiver_id = ?)
@@ -78,6 +81,7 @@ if ($action === 'list') {
             'user_id' => $fid,
             'full_name' => $row['full_name'],
             'username' => $row['username'],
+            'avatar_url' => getSafeAvatarUrl($row['avatar_path'] ?? null),
             'show_liked_songs' => !isset($hiddenFriendIds[$fid]),
         ];
     }
@@ -86,7 +90,7 @@ if ($action === 'list') {
     // Pending requests I received
     $received = [];
     $stmt = $conn->prepare(
-        "SELECT f.id AS friendship_id, u.id AS user_id, u.full_name, u.username
+        "SELECT f.id AS friendship_id, u.id AS user_id, u.full_name, u.username{$avatarSelect}
          FROM friendships f
          INNER JOIN users u ON u.id = f.sender_id
          WHERE f.status = 'pending' AND f.receiver_id = ?
@@ -101,6 +105,7 @@ if ($action === 'list') {
             'user_id' => (int) $row['user_id'],
             'full_name' => $row['full_name'],
             'username' => $row['username'],
+            'avatar_url' => getSafeAvatarUrl($row['avatar_path'] ?? null),
         ];
     }
     $stmt->close();
@@ -108,7 +113,7 @@ if ($action === 'list') {
     // Pending requests I sent
     $sent = [];
     $stmt = $conn->prepare(
-        "SELECT f.id AS friendship_id, u.id AS user_id, u.full_name, u.username
+        "SELECT f.id AS friendship_id, u.id AS user_id, u.full_name, u.username{$avatarSelect}
          FROM friendships f
          INNER JOIN users u ON u.id = f.receiver_id
          WHERE f.status = 'pending' AND f.sender_id = ?
@@ -123,6 +128,7 @@ if ($action === 'list') {
             'user_id' => (int) $row['user_id'],
             'full_name' => $row['full_name'],
             'username' => $row['username'],
+            'avatar_url' => getSafeAvatarUrl($row['avatar_path'] ?? null),
         ];
     }
     $stmt->close();
@@ -146,7 +152,7 @@ if ($action === 'search') {
 
     $like = '%' . $q . '%';
     $stmt = $conn->prepare(
-        "SELECT u.id AS user_id, u.full_name, u.username,
+        "SELECT u.id AS user_id, u.full_name, u.username{$avatarSelect},
                 f.id AS friendship_id, f.sender_id, f.receiver_id, f.status
          FROM users u
          LEFT JOIN friendships f
@@ -178,6 +184,7 @@ if ($action === 'search') {
             'user_id' => (int) $row['user_id'],
             'full_name' => $row['full_name'],
             'username' => $row['username'],
+            'avatar_url' => getSafeAvatarUrl($row['avatar_path'] ?? null),
             'friendship_id' => $row['friendship_id'] !== null ? (int) $row['friendship_id'] : null,
             'status' => $rel,
         ];
@@ -244,6 +251,14 @@ if ($action === 'send') {
         sendJson(['ok' => false, 'error' => 'Could not send friend request.'], 500);
     }
 
+    // Create friend_request notification for the receiver
+    if (hasNotificationsTable($conn)) {
+        $nIns = $conn->prepare("INSERT INTO notifications (user_id, from_user_id, type) VALUES (?, ?, 'friend_request')");
+        $nIns->bind_param('ii', $targetId, $me);
+        $nIns->execute();
+        $nIns->close();
+    }
+
     sendJson([
         'ok' => true,
         'friendship_id' => $newId,
@@ -261,6 +276,20 @@ if ($action === 'accept') {
         sendJson(['ok' => false, 'error' => 'Invalid request.'], 400);
     }
 
+    // Look up the sender so we can update notifications after accepting
+    $find = $conn->prepare(
+        "SELECT sender_id FROM friendships WHERE id = ? AND receiver_id = ? AND status = 'pending' LIMIT 1"
+    );
+    $find->bind_param('ii', $friendshipId, $me);
+    $find->execute();
+    $fRow = $find->get_result()->fetch_assoc();
+    $find->close();
+
+    if (!$fRow) {
+        sendJson(['ok' => false, 'error' => 'Pending request not found or not allowed.'], 404);
+    }
+    $senderId = (int) $fRow['sender_id'];
+
     $stmt = $conn->prepare(
         "UPDATE friendships
          SET status = 'accepted'
@@ -273,6 +302,20 @@ if ($action === 'accept') {
 
     if ($affected === 0) {
         sendJson(['ok' => false, 'error' => 'Pending request not found or not allowed.'], 404);
+    }
+
+    if (hasNotificationsTable($conn)) {
+        // Remove the friend_request notification
+        $nDel = $conn->prepare("DELETE FROM notifications WHERE user_id = ? AND from_user_id = ? AND type = 'friend_request'");
+        $nDel->bind_param('ii', $me, $senderId);
+        $nDel->execute();
+        $nDel->close();
+
+        // Notify the sender that their request was accepted
+        $nIns = $conn->prepare("INSERT INTO notifications (user_id, from_user_id, type) VALUES (?, ?, 'friend_accept')");
+        $nIns->bind_param('ii', $senderId, $me);
+        $nIns->execute();
+        $nIns->close();
     }
 
     sendJson(['ok' => true, 'message' => 'Friend request accepted.']);
@@ -288,6 +331,15 @@ if ($action === 'reject') {
         sendJson(['ok' => false, 'error' => 'Invalid request.'], 400);
     }
 
+    // Find sender before deleting so we can remove the notification
+    $find = $conn->prepare(
+        "SELECT sender_id FROM friendships WHERE id = ? AND receiver_id = ? AND status = 'pending' LIMIT 1"
+    );
+    $find->bind_param('ii', $friendshipId, $me);
+    $find->execute();
+    $fRow = $find->get_result()->fetch_assoc();
+    $find->close();
+
     $stmt = $conn->prepare(
         "DELETE FROM friendships
          WHERE id = ? AND receiver_id = ? AND status = 'pending'"
@@ -299,6 +351,14 @@ if ($action === 'reject') {
 
     if ($affected === 0) {
         sendJson(['ok' => false, 'error' => 'Pending request not found or not allowed.'], 404);
+    }
+
+    if ($fRow && hasNotificationsTable($conn)) {
+        $senderId = (int) $fRow['sender_id'];
+        $nDel = $conn->prepare("DELETE FROM notifications WHERE user_id = ? AND from_user_id = ? AND type = 'friend_request'");
+        $nDel->bind_param('ii', $me, $senderId);
+        $nDel->execute();
+        $nDel->close();
     }
 
     sendJson(['ok' => true, 'message' => 'Friend request rejected.']);
@@ -314,6 +374,15 @@ if ($action === 'cancel') {
         sendJson(['ok' => false, 'error' => 'Invalid request.'], 400);
     }
 
+    // Find receiver before deleting so we can remove the notification
+    $find = $conn->prepare(
+        "SELECT receiver_id FROM friendships WHERE id = ? AND sender_id = ? AND status = 'pending' LIMIT 1"
+    );
+    $find->bind_param('ii', $friendshipId, $me);
+    $find->execute();
+    $fRow = $find->get_result()->fetch_assoc();
+    $find->close();
+
     $stmt = $conn->prepare(
         "DELETE FROM friendships
          WHERE id = ? AND sender_id = ? AND status = 'pending'"
@@ -325,6 +394,14 @@ if ($action === 'cancel') {
 
     if ($affected === 0) {
         sendJson(['ok' => false, 'error' => 'Pending request not found or not allowed.'], 404);
+    }
+
+    if ($fRow && hasNotificationsTable($conn)) {
+        $receiverId = (int) $fRow['receiver_id'];
+        $nDel = $conn->prepare("DELETE FROM notifications WHERE user_id = ? AND from_user_id = ? AND type = 'friend_request'");
+        $nDel->bind_param('ii', $receiverId, $me);
+        $nDel->execute();
+        $nDel->close();
     }
 
     sendJson(['ok' => true, 'message' => 'Friend request cancelled.']);

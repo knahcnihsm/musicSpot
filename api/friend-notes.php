@@ -10,6 +10,8 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/streak.php';
+require_once __DIR__ . '/../includes/avatar.php';
 
 $me = (int) $_SESSION['user_id'];
 $action = strtolower(trim((string) ($_REQUEST['action'] ?? 'list')));
@@ -35,65 +37,22 @@ function formatDuration(int $seconds): string
     return floor($seconds / 60) . ':' . str_pad((string) ($seconds % 60), 2, '0', STR_PAD_LEFT);
 }
 
-// One reusable streak function using MySQL dates (CURDATE and DATE(created_at))
-// Counts deleted notes too; multiple notes on one day count as 1.
-// Keeps streak up to yesterday if there is no note today.
-function getNoteStreak(mysqli $conn, int $userId): int
-{
-    $stmt = $conn->prepare(
-        'SELECT DISTINCT DATEDIFF(CURDATE(), DATE(created_at)) AS days_ago
-         FROM friend_notes
-         WHERE user_id = ? AND DATE(created_at) <= CURDATE()
-         ORDER BY days_ago ASC'
-    );
-    $stmt->bind_param('i', $userId);
-    $stmt->execute();
-    $res = $stmt->get_result();
-
-    $days = [];
-    while ($row = $res->fetch_assoc()) {
-        $days[] = (int) $row['days_ago'];
-    }
-    $stmt->close();
-
-    if (empty($days)) {
-        return 0;
-    }
-
-    // Must have a note today (0) or yesterday (1) to keep the streak alive
-    if ($days[0] !== 0 && $days[0] !== 1) {
-        return 0;
-    }
-
-    $expected = $days[0];
-    $streak = 0;
-    foreach ($days as $dayAgo) {
-        if ($dayAgo === $expected) {
-            $streak++;
-            $expected++;
-        } else {
-            break;
-        }
-    }
-
-    return $streak;
-}
-
 // Fetch the user's latest note row (only returns it if under 24h old and not deleted)
 function getActiveLatestNote(mysqli $conn, int $userId): ?array
 {
+    $avatarColSql = hasAvatarColumn($conn) ? ', u.avatar_path' : '';
     $stmt = $conn->prepare(
-        'SELECT n.id, n.user_id, n.note_text, n.start_time, n.is_deleted, n.created_at,
+        "SELECT n.id, n.user_id, n.note_text, n.start_time, n.is_deleted, n.created_at,
                 (n.created_at >= NOW() - INTERVAL 24 HOUR) AS is_recent,
                 TIMESTAMPDIFF(SECOND, n.created_at, NOW()) AS age_seconds,
-                u.full_name, u.username,
+                u.full_name, u.username{$avatarColSql},
                 s.id AS song_id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration
          FROM friend_notes n
          INNER JOIN users u ON u.id = n.user_id
          INNER JOIN songs s ON s.id = n.song_id
          WHERE n.user_id = ?
          ORDER BY n.created_at DESC, n.id DESC
-         LIMIT 1'
+         LIMIT 1"
     );
     $stmt->bind_param('i', $userId);
     $stmt->execute();
@@ -119,6 +78,7 @@ function getActiveLatestNote(mysqli $conn, int $userId): ?array
         'user_id' => (int) $row['user_id'],
         'full_name' => (string) $row['full_name'],
         'username' => (string) $row['username'],
+        'avatar_url' => getSafeAvatarUrl($row['avatar_path'] ?? null),
         'note_text' => (string) ($row['note_text'] ?? ''),
         'start_time' => max(0, (int) ($row['start_time'] ?? 0)),
         'time_ago' => $timeAgo,
@@ -153,7 +113,8 @@ if ($action === 'list') {
     $myNote = getActiveLatestNote($conn, $me);
 
     // Get my basic info for the "Your note" circle even when I have no active note
-    $meStmt = $conn->prepare('SELECT full_name, username FROM users WHERE id = ? LIMIT 1');
+    $meCols = hasAvatarColumn($conn) ? 'full_name, username, avatar_path' : 'full_name, username';
+    $meStmt = $conn->prepare("SELECT {$meCols} FROM users WHERE id = ? LIMIT 1");
     $meStmt->bind_param('i', $me);
     $meStmt->execute();
     $meRow = $meStmt->get_result()->fetch_assoc();
@@ -195,6 +156,7 @@ if ($action === 'list') {
             'user_id' => $me,
             'full_name' => (string) ($meRow['full_name'] ?? ''),
             'username' => (string) ($meRow['username'] ?? ''),
+            'avatar_url' => getSafeAvatarUrl($meRow['avatar_path'] ?? null),
             'streak' => $myStreak,
         ],
         'my_note' => $myNote,
