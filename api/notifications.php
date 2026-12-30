@@ -46,7 +46,7 @@ function formatTimeAgo(string $datetime): string
 
 function getUnreadCount(mysqli $conn, int $userId): int
 {
-    $stmt = $conn->prepare('SELECT COUNT(*) AS cnt FROM notifications WHERE user_id = ? AND is_read = 0');
+    $stmt = $conn->prepare("SELECT COUNT(*) AS cnt FROM notifications WHERE user_id = ? AND is_read = 0 AND type <> 'note_comment'");
     $stmt->bind_param('i', $userId);
     $stmt->execute();
     $cnt = (int) ($stmt->get_result()->fetch_assoc()['cnt'] ?? 0);
@@ -82,6 +82,17 @@ function areAcceptedFriends(mysqli $conn, int $userA, int $userB): bool
     return $ok;
 }
 
+// Check once per request whether note_id column exists on notifications
+function hasNoteIdColumn(mysqli $conn): bool
+{
+    static $exists = null;
+    if ($exists === null) {
+        $r = $conn->query("SHOW COLUMNS FROM notifications LIKE 'note_id'");
+        $exists = ($r && $r->num_rows > 0);
+    }
+    return $exists;
+}
+
 if (!hasNotificationsTable($conn)) {
     sendJson([
         'ok' => true,
@@ -98,17 +109,19 @@ if ($action === 'list') {
     $avatarCol = hasAvatarColumn($conn) ? ', u.avatar_path' : '';
     $hasRooms = ($r = $conn->query("SHOW TABLES LIKE 'rooms'")) && $r->num_rows > 0;
     $hasShare = hasShareColumns($conn);
+    $hasNoteId = hasNoteIdColumn($conn);
     $roomSelect = $hasRooms ? ', r.code AS room_code, r.is_active AS room_active' : ', NULL AS room_code, 0 AS room_active';
     $roomJoin = $hasRooms ? ' LEFT JOIN rooms r ON r.id = n.room_id' : '';
     $shareSelect = $hasShare ? ', n.song_id, n.message AS note_message, s.title AS song_title' : ', NULL AS song_id, NULL AS note_message, NULL AS song_title';
     $shareJoin = $hasShare ? ' LEFT JOIN songs s ON s.id = n.song_id' : '';
+    $noteIdSelect = $hasNoteId ? ', n.note_id' : ', NULL AS note_id';
 
     $stmt = $conn->prepare(
         "SELECT n.id, n.from_user_id, n.type, n.room_id, n.is_read, n.created_at,
-                u.full_name, u.username{$avatarCol}{$roomSelect}{$shareSelect}
+                u.full_name, u.username{$avatarCol}{$roomSelect}{$shareSelect}{$noteIdSelect}
          FROM notifications n
          INNER JOIN users u ON u.id = n.from_user_id{$roomJoin}{$shareJoin}
-         WHERE n.user_id = ?
+         WHERE n.user_id = ? AND n.type <> 'note_comment'
          ORDER BY n.created_at DESC, n.id DESC
          LIMIT 20"
     );
@@ -132,10 +145,14 @@ if ($action === 'list') {
             $message = 'accepted your friend request';
         } elseif ($type === 'song_share') {
             $message = 'shared ' . ($songTitle !== '' ? $songTitle : 'a song') . ' with you';
-        } else {
+        } elseif ($type === 'note_like') {
+            $message = 'liked your note';
+        } elseif ($type === 'room_invite') {
             $message = $roomActive
                 ? 'invited you to listen together'
                 : 'invited you to a room (ended)';
+        } else {
+            continue;
         }
 
         $items[] = [
@@ -149,6 +166,7 @@ if ($action === 'list') {
             'room_code' => $roomCode,
             'room_active' => $roomActive,
             'song_id' => $songId,
+            'note_id' => $row['note_id'] !== null ? (int) $row['note_id'] : null,
             'song_title' => $songTitle,
             'note_message' => $noteMsg,
             'message' => $message,

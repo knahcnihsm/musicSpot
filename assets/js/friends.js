@@ -82,9 +82,13 @@ document.addEventListener('DOMContentLoaded', function () {
   var waveWindowWidth = 0;
   var waveWindowLeft = 0;
 
-  // My Note centered popup elements
+  // My Note centered popup elements (box-less CD + owner bottom sheet)
   var mnsModal = document.getElementById('my-note-modal');
   var mnsCloseBtn = document.getElementById('mns-close-btn');
+  var mnsDiscStage = document.getElementById('mns-disc-stage');
+  var mnsDisc = document.getElementById('mns-disc');
+  var mnsWave = document.getElementById('mns-wave');
+  var mnsAvatar = document.getElementById('mns-avatar');
   var mnsCover = document.getElementById('mns-cover');
   var mnsSong = document.getElementById('mns-song');
   var mnsArtist = document.getElementById('mns-artist');
@@ -96,6 +100,13 @@ document.addEventListener('DOMContentLoaded', function () {
   var mnsText = document.getElementById('mns-text');
   var mnsNewBtn = document.getElementById('mns-new-btn');
   var mnsDeleteBtn = document.getElementById('mns-delete-btn');
+  var mnsLikeBtn = document.getElementById('mns-like-btn');
+  var mnsLikeCount = document.getElementById('mns-like-count');
+  var mnsSheetPanel = document.getElementById('mns-sheet-panel');
+  var mnsSheetClose = document.getElementById('mns-sheet-close');
+  var mnsSheetTitle = document.getElementById('mns-sheet-title');
+  var mnsSheetList = document.getElementById('mns-sheet-list');
+  var mnsSheetError = document.getElementById('mns-sheet-error');
 
   // Friend Note centered popup elements
   var fnsModal = document.getElementById('friend-note-view-modal');
@@ -103,6 +114,9 @@ document.addEventListener('DOMContentLoaded', function () {
   var fnsName = document.getElementById('fns-name');
   var fnsTime = document.getElementById('fns-time');
   var fnsCloseBtn = document.getElementById('fns-close-btn');
+  var fnsDiscStage = document.getElementById('fns-disc-stage');
+  var fnsDisc = document.getElementById('fns-disc');
+  var fnsWave = document.getElementById('fns-wave');
   var fnsCover = document.getElementById('fns-cover');
   var fnsSongTitle = document.getElementById('fns-song-title');
   var fnsSongArtist = document.getElementById('fns-song-artist');
@@ -113,6 +127,10 @@ document.addEventListener('DOMContentLoaded', function () {
   var fnsClipLabel = document.getElementById('fns-clip-label');
   var fnsNoteText = document.getElementById('fns-note-text');
   var fnsProfileLink = document.getElementById('fns-profile-link');
+  var fnsLikeBtn = document.getElementById('fns-like-btn');
+  var fnsLikeIcon = document.getElementById('fns-like-icon');
+  var fnsLikeCount = document.getElementById('fns-like-count');
+  var fnsLikeInFlight = false;
 
   // Separate Audio object for 30-second note clips (does NOT log to play_history)
   var CLIP_LENGTH = 30;
@@ -576,8 +594,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (mnsPlayIcon) mnsPlayIcon.className = minePlaying ? 'bi bi-pause-fill' : 'bi bi-play-fill';
     if (mnsPlayLabel) mnsPlayLabel.textContent = minePlaying ? 'Pause' : 'Play';
+    if (mnsDisc) mnsDisc.classList.toggle('is-playing', minePlaying);
+    if (mnsDiscStage) mnsDiscStage.classList.toggle('is-playing', minePlaying);
+    if (mnsWave) mnsWave.classList.toggle('is-playing', minePlaying);
     if (fnsPlayIcon) fnsPlayIcon.className = friendPlaying ? 'bi bi-pause-fill' : 'bi bi-play-fill';
     if (fnsPlayLabel) fnsPlayLabel.textContent = friendPlaying ? 'Pause' : 'Play';
+    if (fnsDisc) fnsDisc.classList.toggle('is-playing', friendPlaying);
+    if (fnsDiscStage) fnsDiscStage.classList.toggle('is-playing', friendPlaying);
+    if (fnsWave) fnsWave.classList.toggle('is-playing', friendPlaying);
     if (fnClipPlayIcon) fnClipPlayIcon.className = previewPlaying ? 'bi bi-pause-fill' : 'bi bi-play-fill';
     if (fnClipPlayLabel) fnClipPlayLabel.textContent = previewPlaying ? 'Pause' : 'Play';
   }
@@ -1088,8 +1112,205 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
+  // Friend Note like & owner liked-by sheet helpers
+  function setFnsLikeUI(liked, count, animate) {
+    var safeCount = Math.max(0, Number(count) || 0);
+    if (fnsLikeCount) fnsLikeCount.textContent = String(safeCount);
+    if (fnsLikeIcon) fnsLikeIcon.className = liked ? 'bi bi-heart-fill' : 'bi bi-heart';
+    if (fnsLikeBtn) {
+      fnsLikeBtn.classList.toggle('is-liked', !!liked);
+      fnsLikeBtn.setAttribute('aria-pressed', liked ? 'true' : 'false');
+      fnsLikeBtn.setAttribute('aria-label', liked ? 'Unlike note' : 'Like note');
+      if (animate) {
+        fnsLikeBtn.classList.remove('fns-heart-pop');
+        void fnsLikeBtn.offsetWidth;
+        fnsLikeBtn.classList.add('fns-heart-pop');
+      }
+    }
+  }
+
+  function setInlineError(el, msg) {
+    if (!el) return;
+    var text = msg ? String(msg) : '';
+    el.textContent = text;
+    el.classList.toggle('d-none', text === '');
+  }
+
+  function setListState(listEl, text) {
+    if (!listEl) return;
+    listEl.textContent = '';
+    var p = document.createElement('div');
+    p.className = 'fns-sheet-state';
+    p.textContent = text;
+    listEl.appendChild(p);
+  }
+
+  function fetchNoteJson(url, options, label) {
+    return fetch(url, options).then(function (res) {
+      return res.text().then(function (raw) {
+        var data = null;
+        try {
+          data = raw ? JSON.parse(raw) : null;
+        } catch (parseErr) {
+          console.error('[FriendNotes]', label, 'invalid JSON response', {
+            status: res.status,
+            ok: res.ok,
+            body: raw.slice(0, 300),
+            error: parseErr
+          });
+          return { ok: false, error: 'Server returned an invalid response.' };
+        }
+        if (!res.ok || !data || !data.ok) {
+          console.error('[FriendNotes]', label, 'request failed', {
+            status: res.status,
+            ok: res.ok,
+            response: data
+          });
+          if (!data) {
+            return { ok: false, error: 'Request failed (HTTP ' + res.status + ').' };
+          }
+        }
+        return data;
+      });
+    }).catch(function (err) {
+      console.error('[FriendNotes]', label, 'network error', err);
+      throw err;
+    });
+  }
+
+  function closeMnsLikesSheet() {
+    setInlineError(mnsSheetError, '');
+    if (mnsSheetPanel) {
+      mnsSheetPanel.classList.remove('is-open');
+      mnsSheetPanel.setAttribute('aria-hidden', 'true');
+    }
+    if (mnsModal) {
+      mnsModal.classList.remove('has-sheet-open');
+    }
+    if (mnsLikeBtn) {
+      mnsLikeBtn.classList.remove('is-active');
+      mnsLikeBtn.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function createNoteAvatar(url, fullName, username, cls) {
+    if (window.musicSpotAvatar && typeof window.musicSpotAvatar.create === 'function') {
+      return window.musicSpotAvatar.create(url || '', fullName || username || '', username || '', cls);
+    }
+    var av = document.createElement('span');
+    av.className = cls;
+    av.textContent = getInitials(fullName, username);
+    return av;
+  }
+
+  function setMnsLikeCount(likeCount) {
+    if (mnsLikeCount) mnsLikeCount.textContent = String(Math.max(0, Number(likeCount) || 0));
+  }
+
+  function refreshMyNoteCounts(noteId) {
+    fetchNoteJson('api/friend-notes.php?action=list', undefined, 'refresh my_note likes')
+      .then(function (data) {
+        if (!data || !data.ok || !data.my_note || data.my_note.id !== noteId) return;
+        myActiveNote = data.my_note;
+        setMnsLikeCount(myActiveNote.like_count);
+      })
+      .catch(function () {});
+  }
+
+  function loadMnsLikes(noteId) {
+    if (!noteId || !mnsSheetList) return;
+    setInlineError(mnsSheetError, '');
+    setListState(mnsSheetList, 'Loading likes…');
+    fetchNoteJson(
+      'api/friend-notes.php?action=likes&note_id=' + encodeURIComponent(noteId),
+      undefined,
+      'likes note_id=' + noteId
+    )
+      .then(function (data) {
+        if (!myActiveNote || myActiveNote.id !== noteId) return;
+        if (!data || !data.ok) {
+          setListState(mnsSheetList, (data && data.error) ? data.error : 'Could not load likes.');
+          return;
+        }
+        myActiveNote.like_count = Number(data.like_count) || 0;
+        setMnsLikeCount(myActiveNote.like_count);
+
+        var list = Array.isArray(data.likes) ? data.likes : [];
+        if (list.length === 0) {
+          setListState(mnsSheetList, 'No likes yet');
+          return;
+        }
+        mnsSheetList.textContent = '';
+        list.forEach(function (u) {
+          var row = document.createElement('a');
+          row.className = 'fns-like-item';
+          row.href = 'friend-profile.php?id=' + encodeURIComponent(u.user_id);
+
+          row.appendChild(createNoteAvatar(u.avatar_url, u.full_name, u.username, 'av l28 flex-shrink-0'));
+
+          var body = document.createElement('div');
+          body.className = 'fns-sheet-row-body';
+
+          var top = document.createElement('div');
+          top.className = 'fns-sheet-row-top';
+
+          var name = document.createElement('span');
+          name.className = 'fns-sheet-row-name';
+          name.textContent = u.full_name || ('@' + (u.username || 'user'));
+
+          var time = document.createElement('span');
+          time.className = 'fns-sheet-row-meta mono';
+          time.textContent = u.time_ago || 'Just now';
+
+          top.appendChild(name);
+          top.appendChild(time);
+
+          var handle = document.createElement('div');
+          handle.className = 'fns-sheet-row-meta';
+          handle.textContent = u.username ? ('@' + u.username) : '';
+
+          body.appendChild(top);
+          if (u.username) body.appendChild(handle);
+          row.appendChild(body);
+          mnsSheetList.appendChild(row);
+        });
+      })
+      .catch(function (err) {
+        console.error('[FriendNotes] loadMnsLikes failed', err);
+        if (myActiveNote && myActiveNote.id === noteId) {
+          setListState(mnsSheetList, 'Network error loading likes.');
+        }
+      });
+  }
+
+  function toggleMnsLikesSheet() {
+    if (!myActiveNote || !myActiveNote.id || !mnsSheetPanel) return;
+    if (mnsSheetPanel.classList.contains('is-open')) {
+      closeMnsLikesSheet();
+      return;
+    }
+    setInlineError(mnsSheetError, '');
+    if (mnsSheetTitle) mnsSheetTitle.textContent = 'Liked by';
+    mnsSheetPanel.classList.add('is-open');
+    mnsSheetPanel.setAttribute('aria-hidden', 'false');
+    if (mnsModal) mnsModal.classList.add('has-sheet-open');
+    if (mnsLikeBtn) {
+      mnsLikeBtn.classList.add('is-active');
+      mnsLikeBtn.setAttribute('aria-expanded', 'true');
+    }
+    loadMnsLikes(myActiveNote.id);
+  }
+
   // Centered modal helpers (My Note and Friend Note)
   function closeAllNotePopups(shouldStopClip) {
+    closeMnsLikesSheet();
+    if (mnsSheetList) mnsSheetList.textContent = '';
+    if (mnsDisc) mnsDisc.classList.remove('is-playing');
+    if (mnsDiscStage) mnsDiscStage.classList.remove('is-playing');
+    if (mnsWave) mnsWave.classList.remove('is-playing');
+    if (fnsDisc) fnsDisc.classList.remove('is-playing');
+    if (fnsDiscStage) fnsDiscStage.classList.remove('is-playing');
+    if (fnsWave) fnsWave.classList.remove('is-playing');
     if (mnsModal) mnsModal.classList.add('d-none');
     if (fnsModal) fnsModal.classList.add('d-none');
     if (shouldStopClip !== false) {
@@ -1103,6 +1324,9 @@ document.addEventListener('DOMContentLoaded', function () {
   function openMyNoteSheet() {
     if (!myActiveNote || !myActiveNote.song) return;
     closeAllNotePopups(false);
+    if (mnsAvatar && myInfo) {
+      window.musicSpotAvatar.fill(mnsAvatar, myInfo.avatar_url || '', myInfo.full_name, myInfo.username);
+    }
     if (mnsCover) {
       if (myActiveNote.song.cover_url) {
         mnsCover.style.backgroundImage = 'url("' + myActiveNote.song.cover_url.replace(/"/g, '\\"') + '")';
@@ -1121,16 +1345,19 @@ document.addEventListener('DOMContentLoaded', function () {
       mnsText.textContent = myActiveNote.note_text || '';
       mnsText.classList.toggle('d-none', !myActiveNote.note_text);
     }
+    setMnsLikeCount(myActiveNote.like_count);
     if (mnsModal) mnsModal.classList.remove('d-none');
     document.body.classList.add('ms-modal-open');
 
+    // Refresh latest owner like count in background
+    refreshMyNoteCounts(myActiveNote.id);
     playNoteClip(myActiveNote.song, myActiveNote.start_time || 0, 'mine');
   }
 
   function openFriendNoteSheet(note) {
     if (!note || !note.song) return;
-    activeFriendNote = note;
     closeAllNotePopups(false);
+    activeFriendNote = note;
 
     if (fnsAvatar) {
       window.musicSpotAvatar.fill(fnsAvatar, note.avatar_url || '', note.full_name, note.username);
@@ -1159,6 +1386,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (fnsProfileLink) {
       fnsProfileLink.href = 'friend-profile.php?id=' + encodeURIComponent(note.user_id);
     }
+    setFnsLikeUI(!!note.liked_by_me, note.like_count || 0, false);
 
     if (fnsModal) fnsModal.classList.remove('d-none');
     document.body.classList.add('ms-modal-open');
@@ -1310,7 +1538,18 @@ document.addEventListener('DOMContentLoaded', function () {
   if (mnsCloseBtn) mnsCloseBtn.addEventListener('click', function () { closeAllNotePopups(true); });
   if (mnsModal) {
     mnsModal.addEventListener('click', function (e) {
-      if (e.target === mnsModal) closeAllNotePopups(true);
+      var sheetOpen = mnsSheetPanel && mnsSheetPanel.classList.contains('is-open');
+      if (sheetOpen) {
+        var clickedInsideSheet = mnsSheetPanel.contains(e.target);
+        var clickedToggle = mnsLikeBtn && mnsLikeBtn.contains(e.target);
+        if (!clickedInsideSheet && !clickedToggle) {
+          closeMnsLikesSheet();
+        }
+        return;
+      }
+      if (e.target === mnsModal || e.target.classList.contains('fns-modal--bare')) {
+        closeAllNotePopups(true);
+      }
     });
   }
   if (mnsPlayBtn) {
@@ -1319,6 +1558,23 @@ document.addEventListener('DOMContentLoaded', function () {
         toggleNoteClip(myActiveNote.song, myActiveNote.start_time || 0, 'mine');
       }
     });
+  }
+  if (mnsDisc) {
+    mnsDisc.addEventListener('click', function () {
+      if (mnsPlayBtn) mnsPlayBtn.click();
+    });
+    mnsDisc.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (mnsPlayBtn) mnsPlayBtn.click();
+      }
+    });
+  }
+  if (mnsLikeBtn) {
+    mnsLikeBtn.addEventListener('click', toggleMnsLikesSheet);
+  }
+  if (mnsSheetClose) {
+    mnsSheetClose.addEventListener('click', closeMnsLikesSheet);
   }
   if (mnsNewBtn) mnsNewBtn.addEventListener('click', openNoteModal);
   if (mnsDeleteBtn) {
@@ -1353,7 +1609,9 @@ document.addEventListener('DOMContentLoaded', function () {
   if (fnsCloseBtn) fnsCloseBtn.addEventListener('click', function () { closeAllNotePopups(true); });
   if (fnsModal) {
     fnsModal.addEventListener('click', function (e) {
-      if (e.target === fnsModal) closeAllNotePopups(true);
+      if (e.target === fnsModal || e.target.classList.contains('fns-modal--bare')) {
+        closeAllNotePopups(true);
+      }
     });
   }
   if (fnsPlayBtn) {
@@ -1361,6 +1619,70 @@ document.addEventListener('DOMContentLoaded', function () {
       if (activeFriendNote && activeFriendNote.song) {
         toggleNoteClip(activeFriendNote.song, activeFriendNote.start_time || 0, 'friend');
       }
+    });
+  }
+  if (fnsDisc) {
+    fnsDisc.addEventListener('click', function () {
+      if (fnsPlayBtn) fnsPlayBtn.click();
+    });
+    fnsDisc.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (fnsPlayBtn) fnsPlayBtn.click();
+      }
+    });
+  }
+  if (fnsLikeBtn) {
+    fnsLikeBtn.addEventListener('click', function () {
+      if (!activeFriendNote || !activeFriendNote.id || fnsLikeInFlight) return;
+      var targetNote = activeFriendNote;
+      var prevLiked = !!targetNote.liked_by_me;
+      var prevCount = Number(targetNote.like_count) || 0;
+      var nextLiked = !prevLiked;
+      var nextCount = Math.max(0, prevCount + (nextLiked ? 1 : -1));
+
+      // Optimistic update
+      targetNote.liked_by_me = nextLiked;
+      targetNote.like_count = nextCount;
+      setFnsLikeUI(nextLiked, nextCount, true);
+      fnsLikeInFlight = true;
+
+      var body = new URLSearchParams({
+        action: 'like',
+        note_id: String(targetNote.id)
+      });
+      fetch('api/friend-notes.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString()
+      })
+        .then(function (res) { return res.json(); })
+        .then(function (data) {
+          fnsLikeInFlight = false;
+          if (!data || !data.ok) {
+            targetNote.liked_by_me = prevLiked;
+            targetNote.like_count = prevCount;
+            if (activeFriendNote === targetNote) {
+              setFnsLikeUI(prevLiked, prevCount, false);
+            }
+            showMessage((data && data.error) ? data.error : 'Could not update like.', true);
+            return;
+          }
+          targetNote.liked_by_me = !!data.liked;
+          targetNote.like_count = Number(data.like_count) || 0;
+          if (activeFriendNote === targetNote) {
+            setFnsLikeUI(targetNote.liked_by_me, targetNote.like_count, false);
+          }
+        })
+        .catch(function () {
+          fnsLikeInFlight = false;
+          targetNote.liked_by_me = prevLiked;
+          targetNote.like_count = prevCount;
+          if (activeFriendNote === targetNote) {
+            setFnsLikeUI(prevLiked, prevCount, false);
+          }
+          showMessage('Network error. Please try again.', true);
+        });
     });
   }
 

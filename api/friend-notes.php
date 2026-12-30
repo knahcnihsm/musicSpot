@@ -1,12 +1,33 @@
 <?php
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
+ob_start();
+
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
+function sendJson(array $data, int $status = 200): void
+{
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    if (!headers_sent()) {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+    }
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+// Catch any uncaught error/exception and always return valid JSON
+set_exception_handler(function (Throwable $e): void {
+    error_log('[api/friend-notes.php] ' . $e->getMessage());
+    sendJson(['ok' => false, 'error' => 'Server error. Please try again.'], 500);
+});
+
 // Require login; always read the current user ID from the session
 if (!isset($_SESSION['user_id'])) {
-    http_response_code(401);
-    echo json_encode(['ok' => false, 'error' => 'Please log in first.']);
-    exit;
+    sendJson(['ok' => false, 'error' => 'Please log in first.'], 401);
 }
 
 require_once __DIR__ . '/../config/db.php';
@@ -15,13 +36,6 @@ require_once __DIR__ . '/../includes/avatar.php';
 
 $me = (int) $_SESSION['user_id'];
 $action = strtolower(trim((string) ($_REQUEST['action'] ?? 'list')));
-
-function sendJson(array $data, int $status = 200): void
-{
-    http_response_code($status);
-    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
-}
 
 function encodeMediaUrl(string $path): string
 {
@@ -37,8 +51,130 @@ function formatDuration(int $seconds): string
     return floor($seconds / 60) . ':' . str_pad((string) ($seconds % 60), 2, '0', STR_PAD_LEFT);
 }
 
+function formatAgeSeconds(int $diff): string
+{
+    $diff = max(0, $diff);
+    if ($diff < 60) return 'Just now';
+    if ($diff < 3600) return floor($diff / 60) . 'm ago';
+    if ($diff < 86400) return floor($diff / 3600) . 'h ago';
+    return floor($diff / 86400) . 'd ago';
+}
+
+function hasNotificationNoteType(mysqli $conn, string $enumVal): bool
+{
+    static $allowed = null;
+    if ($allowed === null) {
+        $allowed = [];
+        try {
+            $r = $conn->query("SHOW COLUMNS FROM notifications LIKE 'type'");
+            if ($r && ($row = $r->fetch_assoc())) {
+                $typeStr = (string) ($row['Type'] ?? '');
+                if (preg_match_all("/'([^']+)'/", $typeStr, $m)) {
+                    $allowed = $m[1];
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('[api/friend-notes.php] check notifications.type failed: ' . $e->getMessage());
+        }
+    }
+    return in_array($enumVal, $allowed, true);
+}
+
+function tableExists(mysqli $conn, string $table): bool
+{
+    static $cache = [];
+    if (!array_key_exists($table, $cache)) {
+        $safe = $conn->real_escape_string($table);
+        $r = $conn->query("SHOW TABLES LIKE '{$safe}'");
+        $cache[$table] = ($r && $r->num_rows > 0);
+    }
+    return $cache[$table];
+}
+
+function hasNotificationNoteIdCol(mysqli $conn): bool
+{
+    static $exists = null;
+    if ($exists === null) {
+        if (!tableExists($conn, 'notifications')) {
+            $exists = false;
+        } else {
+            $r = $conn->query("SHOW COLUMNS FROM notifications LIKE 'note_id'");
+            $exists = ($r && $r->num_rows > 0);
+        }
+    }
+    return $exists;
+}
+
+function areAcceptedFriends(mysqli $conn, int $userA, int $userB): bool
+{
+    if ($userA === $userB) {
+        return true;
+    }
+    if (!tableExists($conn, 'friendships')) {
+        return false;
+    }
+    $chk = $conn->prepare(
+        "SELECT id FROM friendships
+         WHERE status = 'accepted'
+           AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?))
+         LIMIT 1"
+    );
+    $chk->bind_param('iiii', $userA, $userB, $userB, $userA);
+    $chk->execute();
+    $chk->store_result();
+    $ok = $chk->num_rows > 0;
+    $chk->close();
+    return $ok;
+}
+
+// Verify note exists, is active (not deleted, under 24h old), and viewer is owner or accepted friend
+function getAccessibleActiveNote(mysqli $conn, int $noteId, int $viewerId): ?array
+{
+    $stmt = $conn->prepare(
+        'SELECT id, user_id, is_deleted,
+                (created_at >= NOW() - INTERVAL 24 HOUR) AS is_recent
+         FROM friend_notes
+         WHERE id = ?
+         LIMIT 1'
+    );
+    $stmt->bind_param('i', $noteId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$row || (int) $row['is_deleted'] === 1 || (int) $row['is_recent'] !== 1) {
+        return null;
+    }
+    $ownerId = (int) $row['user_id'];
+    if ($ownerId !== $viewerId && !areAcceptedFriends($conn, $viewerId, $ownerId)) {
+        return null;
+    }
+    return ['id' => (int) $row['id'], 'user_id' => $ownerId];
+}
+
+function getNoteLikeStats(mysqli $conn, int $noteId, int $viewerId): array
+{
+    if (!tableExists($conn, 'friend_note_likes')) {
+        return ['like_count' => 0, 'liked_by_me' => false];
+    }
+    $stmt = $conn->prepare(
+        'SELECT COUNT(*) AS total,
+                SUM(CASE WHEN user_id = ? THEN 1 ELSE 0 END) AS mine
+         FROM friend_note_likes
+         WHERE note_id = ?'
+    );
+    $stmt->bind_param('ii', $viewerId, $noteId);
+    $stmt->execute();
+    $row = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+    return [
+        'like_count' => (int) ($row['total'] ?? 0),
+        'liked_by_me' => ((int) ($row['mine'] ?? 0) > 0),
+    ];
+}
+
 // Fetch the user's latest note row (only returns it if under 24h old and not deleted)
-function getActiveLatestNote(mysqli $conn, int $userId): ?array
+function getActiveLatestNote(mysqli $conn, int $userId, int $viewerId): ?array
 {
     $avatarColSql = hasAvatarColumn($conn) ? ', u.avatar_path' : '';
     $stmt = $conn->prepare(
@@ -63,6 +199,9 @@ function getActiveLatestNote(mysqli $conn, int $userId): ?array
         return null;
     }
 
+    $noteId = (int) $row['id'];
+    $likeStats = getNoteLikeStats($conn, $noteId, $viewerId);
+
     $ageSec = max(0, (int) ($row['age_seconds'] ?? 0));
     if ($ageSec < 60) {
         $timeAgo = 'Just now';
@@ -74,7 +213,7 @@ function getActiveLatestNote(mysqli $conn, int $userId): ?array
 
     $dur = (int) $row['duration'];
     return [
-        'id' => (int) $row['id'],
+        'id' => $noteId,
         'user_id' => (int) $row['user_id'],
         'full_name' => (string) $row['full_name'],
         'username' => (string) $row['username'],
@@ -83,6 +222,8 @@ function getActiveLatestNote(mysqli $conn, int $userId): ?array
         'start_time' => max(0, (int) ($row['start_time'] ?? 0)),
         'time_ago' => $timeAgo,
         'streak' => getNoteStreak($conn, $userId),
+        'like_count' => $likeStats['like_count'],
+        'liked_by_me' => $likeStats['liked_by_me'],
         'song' => [
             'id' => (int) $row['song_id'],
             'title' => (string) $row['title'],
@@ -97,8 +238,7 @@ function getActiveLatestNote(mysqli $conn, int $userId): ?array
 }
 
 // Check friend_notes table exists before querying
-$tableCheck = $conn->query("SHOW TABLES LIKE 'friend_notes'");
-if (!$tableCheck || $tableCheck->num_rows === 0) {
+if (!tableExists($conn, 'friend_notes')) {
     sendJson([
         'ok' => false,
         'error' => 'The friend_notes table is missing. Import database/friend_notes.sql in phpMyAdmin.',
@@ -110,9 +250,8 @@ if (!$tableCheck || $tableCheck->num_rows === 0) {
 // ------------------------------------------------------------------
 if ($action === 'list') {
     $myStreak = getNoteStreak($conn, $me);
-    $myNote = getActiveLatestNote($conn, $me);
+    $myNote = getActiveLatestNote($conn, $me, $me);
 
-    // Get my basic info for the "Your note" circle even when I have no active note
     $meCols = hasAvatarColumn($conn) ? 'full_name, username, avatar_path' : 'full_name, username';
     $meStmt = $conn->prepare("SELECT {$meCols} FROM users WHERE id = ? LIMIT 1");
     $meStmt->bind_param('i', $me);
@@ -120,12 +259,10 @@ if ($action === 'list') {
     $meRow = $meStmt->get_result()->fetch_assoc();
     $meStmt->close();
 
-    // Get accepted friends and compute streaks + latest active note per friend
     $streaks = [(string) $me => $myStreak];
     $friendNotes = [];
 
-    $hasFriendships = ($r = $conn->query("SHOW TABLES LIKE 'friendships'")) && $r->num_rows > 0;
-    if ($hasFriendships) {
+    if (tableExists($conn, 'friendships')) {
         $fStmt = $conn->prepare(
             "SELECT DISTINCT IF(sender_id = ?, receiver_id, sender_id) AS friend_id
              FROM friendships
@@ -143,7 +280,7 @@ if ($action === 'list') {
 
         foreach ($friendIds as $fid) {
             $streaks[(string) $fid] = getNoteStreak($conn, $fid);
-            $note = getActiveLatestNote($conn, $fid);
+            $note = getActiveLatestNote($conn, $fid, $me);
             if ($note !== null) {
                 $friendNotes[] = $note;
             }
@@ -170,8 +307,7 @@ if ($action === 'list') {
 // ------------------------------------------------------------------
 if ($action === 'recent') {
     $songs = [];
-    $hasHistory = ($r = $conn->query("SHOW TABLES LIKE 'play_history'")) && $r->num_rows > 0;
-    if ($hasHistory) {
+    if (tableExists($conn, 'play_history')) {
         $stmt = $conn->prepare(
             'SELECT s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration,
                     MAX(ph.played_at) AS last_played_at
@@ -222,7 +358,6 @@ if ($action === 'create') {
         sendJson(['ok' => false, 'error' => 'Note text must be 60 characters or fewer.'], 400);
     }
 
-    // Verify the song exists and read its duration to validate start_time
     $sc = $conn->prepare('SELECT id, duration FROM songs WHERE id = ? LIMIT 1');
     $sc->bind_param('i', $songId);
     $sc->execute();
@@ -232,7 +367,6 @@ if ($action === 'create') {
         sendJson(['ok' => false, 'error' => 'Song not found.'], 404);
     }
 
-    // Clamp start_time between 0 and max(0, duration - 30)
     $songDuration = max(0, (int) ($songRow['duration'] ?? 0));
     $maxStart = max(0, $songDuration - 30);
     $startTime = max(0, min($maxStart, $startTime));
@@ -281,6 +415,166 @@ if ($action === 'delete') {
         'ok' => true,
         'streak' => getNoteStreak($conn, $me),
         'message' => 'Note deleted.',
+    ]);
+}
+
+// ------------------------------------------------------------------
+// LIKE: toggle like on an active note (owner or accepted friend) — POST only
+// ------------------------------------------------------------------
+if ($action === 'like') {
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        sendJson(['ok' => false, 'error' => 'POST request required.'], 405);
+    }
+    if (!tableExists($conn, 'friend_note_likes')) {
+        sendJson([
+            'ok' => false,
+            'error' => 'Reaction tables are missing. Import database/friend_note_reactions.sql in phpMyAdmin.',
+        ], 500);
+    }
+
+    $noteId = (int) ($_POST['note_id'] ?? 0);
+    if ($noteId <= 0) {
+        sendJson(['ok' => false, 'error' => 'Invalid note ID.'], 400);
+    }
+
+    $note = getAccessibleActiveNote($conn, $noteId, $me);
+    if (!$note) {
+        sendJson(['ok' => false, 'error' => 'This note is unavailable or has expired.'], 403);
+    }
+    $ownerId = (int) $note['user_id'];
+
+    $chk = $conn->prepare('SELECT id FROM friend_note_likes WHERE note_id = ? AND user_id = ? LIMIT 1');
+    $chk->bind_param('ii', $noteId, $me);
+    $chk->execute();
+    $chk->store_result();
+    $alreadyLiked = $chk->num_rows > 0;
+    $chk->close();
+
+    $hasNotifCol = hasNotificationNoteIdCol($conn);
+
+    if ($alreadyLiked) {
+        $del = $conn->prepare('DELETE FROM friend_note_likes WHERE note_id = ? AND user_id = ?');
+        $del->bind_param('ii', $noteId, $me);
+        $del->execute();
+        $del->close();
+        $liked = false;
+
+        // Remove the like notification when un-liking (never fail the unlike on notification errors)
+        if ($hasNotifCol && $ownerId !== $me && hasNotificationNoteType($conn, 'note_like')) {
+            try {
+                $nd = $conn->prepare(
+                    "DELETE FROM notifications
+                     WHERE user_id = ? AND from_user_id = ? AND type = 'note_like' AND note_id = ?"
+                );
+                $nd->bind_param('iii', $ownerId, $me, $noteId);
+                $nd->execute();
+                $nd->close();
+            } catch (Throwable $e) {
+                error_log('[api/friend-notes.php] note_like delete notif failed: ' . $e->getMessage());
+            }
+        }
+    } else {
+        $ins = $conn->prepare('INSERT IGNORE INTO friend_note_likes (note_id, user_id) VALUES (?, ?)');
+        $ins->bind_param('ii', $noteId, $me);
+        $ins->execute();
+        $ins->close();
+        $liked = true;
+
+        // Notify the note owner (never self, skip duplicate unread; never fail the like on notification errors)
+        if ($hasNotifCol && $ownerId !== $me && hasNotificationNoteType($conn, 'note_like')) {
+            try {
+                $nChk = $conn->prepare(
+                    "SELECT id FROM notifications
+                     WHERE user_id = ? AND from_user_id = ? AND type = 'note_like' AND note_id = ? AND is_read = 0
+                     LIMIT 1"
+                );
+                $nChk->bind_param('iii', $ownerId, $me, $noteId);
+                $nChk->execute();
+                $nChk->store_result();
+                $hasDup = $nChk->num_rows > 0;
+                $nChk->close();
+
+                if (!$hasDup) {
+                    $ni = $conn->prepare(
+                        "INSERT INTO notifications (user_id, from_user_id, type, note_id)
+                         VALUES (?, ?, 'note_like', ?)"
+                    );
+                    $ni->bind_param('iii', $ownerId, $me, $noteId);
+                    $ni->execute();
+                    $ni->close();
+                }
+            } catch (Throwable $e) {
+                error_log('[api/friend-notes.php] note_like insert notif failed: ' . $e->getMessage());
+            }
+        }
+    }
+
+    $stats = getNoteLikeStats($conn, $noteId, $me);
+    sendJson([
+        'ok' => true,
+        'liked' => $liked,
+        'like_count' => $stats['like_count'],
+    ]);
+}
+
+// ------------------------------------------------------------------
+// LIKES: list users who liked a note (owner-only, newest first) — GET
+// ------------------------------------------------------------------
+if ($action === 'likes') {
+    if (!tableExists($conn, 'friend_note_likes')) {
+        sendJson([
+            'ok' => false,
+            'error' => 'Reaction tables are missing. Import database/friend_note_reactions.sql in phpMyAdmin.',
+        ], 500);
+    }
+
+    $noteId = (int) ($_GET['note_id'] ?? 0);
+    if ($noteId <= 0) {
+        sendJson(['ok' => false, 'error' => 'Invalid note ID.'], 400);
+    }
+
+    $nStmt = $conn->prepare('SELECT id, user_id, is_deleted FROM friend_notes WHERE id = ? LIMIT 1');
+    $nStmt->bind_param('i', $noteId);
+    $nStmt->execute();
+    $noteRow = $nStmt->get_result()->fetch_assoc();
+    $nStmt->close();
+
+    if (!$noteRow || (int) $noteRow['is_deleted'] === 1 || (int) $noteRow['user_id'] !== $me) {
+        sendJson(['ok' => false, 'error' => 'Not allowed to view likes for this note.'], 403);
+    }
+
+    $avatarCol = hasAvatarColumn($conn) ? ', u.avatar_path' : '';
+    $stmt = $conn->prepare(
+        "SELECT l.user_id, l.created_at,
+                TIMESTAMPDIFF(SECOND, l.created_at, NOW()) AS age_seconds,
+                u.full_name, u.username{$avatarCol}
+         FROM friend_note_likes l
+         INNER JOIN users u ON u.id = l.user_id
+         WHERE l.note_id = ?
+         ORDER BY l.created_at DESC, l.id DESC
+         LIMIT 100"
+    );
+    $stmt->bind_param('i', $noteId);
+    $stmt->execute();
+    $res = $stmt->get_result();
+
+    $likes = [];
+    while ($row = $res->fetch_assoc()) {
+        $likes[] = [
+            'user_id' => (int) $row['user_id'],
+            'full_name' => (string) ($row['full_name'] !== '' ? $row['full_name'] : $row['username']),
+            'username' => (string) $row['username'],
+            'avatar_url' => getSafeAvatarUrl($row['avatar_path'] ?? null),
+            'time_ago' => formatAgeSeconds((int) ($row['age_seconds'] ?? 0)),
+        ];
+    }
+    $stmt->close();
+
+    sendJson([
+        'ok' => true,
+        'note_id' => $noteId,
+        'like_count' => count($likes),
+        'likes' => $likes,
     ]);
 }
 

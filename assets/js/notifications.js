@@ -68,6 +68,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (item.song_id) {
           window.location.href = 'song-details.php?id=' + encodeURIComponent(item.song_id);
         }
+      } else if (item.type === 'note_like') {
+        window.location.href = 'friends.php';
       } else if (item.type === 'room_invite') {
         if (!item.room_active || !item.room_code) {
           showNotice('This room has ended');
