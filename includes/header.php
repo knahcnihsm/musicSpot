@@ -41,15 +41,20 @@ if ($navUserId > 0) {
 
 $navAvatarHtml = renderAvatar($navAvatarPath, $navFullName, $navUsername, 'av');
 
-$navItems = [
+// Main desktop links (always visible >= 1200px) and secondary links inside "More"
+$primaryNavItems = [
     'index.php' => 'Dashboard',
     'analytics.php' => 'Analytics',
     'my-music.php' => 'My Music',
-    'memories.php' => 'Memories',
     'friends.php' => 'Friends',
+];
+$moreNavItems = [
+    'memories.php' => 'Memories',
     'compatibility.php' => 'Compatibility',
     'leaderboard.php' => 'Leaderboard',
 ];
+$allNavItems = array_merge($primaryNavItems, $moreNavItems);
+$moreIsActive = array_key_exists($currentPage, $moreNavItems);
 ?>
 <!doctype html>
 <html lang="en" data-bs-theme="dark">
@@ -60,7 +65,7 @@ $navItems = [
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=Figtree:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&display=swap"
       rel="stylesheet"
     />
     <link
@@ -75,20 +80,41 @@ $navItems = [
     <script src="assets/js/avatar.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/avatar.js'); ?>" defer></script>
   </head>
   <body data-user-id="<?php echo (int) $navUserId; ?>">
+    <div class="ms-ambient-top" aria-hidden="true"></div>
     <header class="topbar">
       <input type="checkbox" id="menu-toggle" aria-hidden="true" />
       <div class="wrap bar">
-        <div class="d-flex align-items-center">
+        <div class="tb-left">
           <a href="index.php" class="logo" aria-label="MusicSpot" style="width: auto; height: auto; background: transparent; padding: 0"
             ><img
               src="assets/images/logo.svg"
               alt="MusicSpot"
-              style="height: 44px; width: auto; display: block; border-radius: 6px"
+              style="height: 40px; width: auto; display: block; border-radius: 8px"
           /></a>
           <nav class="nav-ms" aria-label="Primary">
-            <?php foreach ($navItems as $file => $label): ?>
-              <a href="<?php echo $file; ?>"<?php echo $currentPage === $file ? ' class="active"' : ''; ?>><?php echo $label; ?></a>
+            <?php foreach ($primaryNavItems as $file => $label): ?>
+              <?php $isNavActive = ($currentPage === $file); ?>
+              <a href="<?php echo $file; ?>"<?php echo $isNavActive ? ' class="active" aria-current="page"' : ''; ?>><?php echo $label; ?><?php if ($isNavActive): ?><span class="nav-indicator" aria-hidden="true"></span><?php endif; ?></a>
             <?php endforeach; ?>
+            <div class="tb-dd" id="header-more-dd">
+              <button
+                type="button"
+                id="header-more-btn"
+                class="nav-more-btn<?php echo $moreIsActive ? ' active' : ''; ?>"
+                aria-expanded="false"
+                aria-haspopup="true"
+                aria-controls="header-more-menu"
+                <?php echo $moreIsActive ? 'aria-current="true"' : ''; ?>
+              >
+                <span>More</span><i class="bi bi-chevron-down" style="font-size: 11px"></i>
+                <?php if ($moreIsActive): ?><span class="nav-indicator" aria-hidden="true"></span><?php endif; ?>
+              </button>
+              <div id="header-more-menu" class="tb-dd-menu d-none" role="menu" aria-label="More pages">
+                <?php foreach ($moreNavItems as $file => $label): ?>
+                  <a href="<?php echo $file; ?>" role="menuitem"<?php echo $currentPage === $file ? ' class="active"' : ''; ?>><?php echo $label; ?></a>
+                <?php endforeach; ?>
+              </div>
+            </div>
           </nav>
         </div>
         <div class="tb-right">
@@ -101,8 +127,7 @@ $navItems = [
               aria-haspopup="true"
               aria-controls="header-mood-menu"
             ><i class="bi bi-emoji-smile"></i
-            ><span class="d-none d-lg-inline">Mood &amp; Emotion</span
-            ><span class="d-lg-none">Mood</span
+            ><span class="d-none d-sm-inline">Mood</span
             ><i class="bi bi-chevron-down"></i
             ></button>
             <div id="header-mood-menu" class="mood-dd-menu d-none" role="menu" aria-label="Mood &amp; Emotion">
@@ -140,19 +165,37 @@ $navItems = [
               </div>
             </div>
           </div>
-          <a href="profile.php" class="user-pill"
-            ><?php echo $navAvatarHtml; ?>@<?php echo htmlspecialchars($navUsername, ENT_QUOTES, 'UTF-8'); ?></a
-          >
-          <a href="logout.php" class="btn-s btn-sm2 d-none d-lg-inline-flex"
-            ><i class="bi bi-box-arrow-right"></i>Logout</a
-          >
-          <label for="menu-toggle" class="burger d-lg-none" aria-label="Menu"
+          <div class="tb-dd user-dd-wrap" id="header-user-dd">
+            <button
+              type="button"
+              id="header-user-btn"
+              class="user-pill"
+              aria-expanded="false"
+              aria-haspopup="true"
+              aria-controls="header-user-menu"
+              aria-label="Account menu"
+            >
+              <?php echo $navAvatarHtml; ?>
+              <span class="user-pill-name">@<?php echo htmlspecialchars($navUsername, ENT_QUOTES, 'UTF-8'); ?></span>
+              <i class="bi bi-chevron-down" style="font-size: 10px"></i>
+            </button>
+            <div id="header-user-menu" class="tb-dd-menu tb-dd-right d-none" role="menu" aria-label="Account menu">
+              <div class="tb-dd-head">
+                <div class="fw-semibold text-truncate" style="font-size: 13px"><?php echo htmlspecialchars($navFullName !== '' ? $navFullName : $navUsername, ENT_QUOTES, 'UTF-8'); ?></div>
+                <div class="mono muted text-truncate" style="font-size: 11px">@<?php echo htmlspecialchars($navUsername, ENT_QUOTES, 'UTF-8'); ?></div>
+              </div>
+              <a href="profile.php" role="menuitem"><i class="bi bi-person me-2"></i>Profile &amp; Settings</a>
+              <div class="mood-dd-sep"></div>
+              <a href="logout.php" role="menuitem" class="c-rose"><i class="bi bi-box-arrow-right me-2"></i>Logout</a>
+            </div>
+          </div>
+          <label for="menu-toggle" class="burger" aria-label="Menu"
             ><i class="bi bi-list"></i
           ></label>
         </div>
       </div>
       <nav class="mobile-menu" aria-label="Mobile">
-        <?php foreach ($navItems as $file => $label): ?>
+        <?php foreach ($allNavItems as $file => $label): ?>
           <a href="<?php echo $file; ?>"<?php echo $currentPage === $file ? ' class="active"' : ''; ?>><?php echo $label; ?></a>
         <?php endforeach; ?>
         <div class="mobile-mood-group">
@@ -170,35 +213,72 @@ $navItems = [
     </header>
     <script>
       document.addEventListener('DOMContentLoaded', function () {
-        var wrap = document.getElementById('header-mood-dd');
-        var btn = document.getElementById('header-mood-btn');
-        var menu = document.getElementById('header-mood-menu');
-        if (!wrap || !btn || !menu) return;
+        var menus = [
+          { wrap: 'header-mood-dd', btn: 'header-mood-btn', menu: 'header-mood-menu' },
+          { wrap: 'header-more-dd', btn: 'header-more-btn', menu: 'header-more-menu' },
+          { wrap: 'header-user-dd', btn: 'header-user-btn', menu: 'header-user-menu' }
+        ];
 
-        function closeMenu() {
-          menu.classList.add('d-none');
-          btn.setAttribute('aria-expanded', 'false');
+        function closeAllHeaderMenus(exceptMenuId) {
+          menus.forEach(function (item) {
+            if (item.menu === exceptMenuId) return;
+            var m = document.getElementById(item.menu);
+            var b = document.getElementById(item.btn);
+            if (m) m.classList.add('d-none');
+            if (b) b.setAttribute('aria-expanded', 'false');
+          });
+          if (exceptMenuId !== 'header-bell-menu') {
+            var bellMenu = document.getElementById('header-bell-menu');
+            var bellBtn = document.getElementById('header-bell-btn');
+            if (bellMenu) bellMenu.classList.add('d-none');
+            if (bellBtn) bellBtn.setAttribute('aria-expanded', 'false');
+          }
         }
 
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var bellMenu = document.getElementById('header-bell-menu');
-          var bellBtn = document.getElementById('header-bell-btn');
-          if (bellMenu && bellBtn) {
-            bellMenu.classList.add('d-none');
-            bellBtn.setAttribute('aria-expanded', 'false');
-          }
-          var open = menu.classList.contains('d-none');
-          menu.classList.toggle('d-none', !open);
-          btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        menus.forEach(function (item) {
+          var wrap = document.getElementById(item.wrap);
+          var btn = document.getElementById(item.btn);
+          var menu = document.getElementById(item.menu);
+          if (!wrap || !btn || !menu) return;
+
+          btn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            var willOpen = menu.classList.contains('d-none');
+            closeAllHeaderMenus(willOpen ? item.menu : '');
+            menu.classList.toggle('d-none', !willOpen);
+            btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          });
         });
 
         document.addEventListener('click', function (e) {
-          if (!wrap.contains(e.target)) closeMenu();
+          var insideAny = menus.some(function (item) {
+            var w = document.getElementById(item.wrap);
+            return w && w.contains(e.target);
+          });
+          if (!insideAny) closeAllHeaderMenus('header-bell-menu');
         });
 
         document.addEventListener('keydown', function (e) {
-          if (e.key === 'Escape') closeMenu();
+          if (e.key === 'Escape') {
+            closeAllHeaderMenus('');
+            var mt = document.getElementById('menu-toggle');
+            if (mt && mt.checked) mt.checked = false;
+          }
         });
+
+        // Close mobile menu when clicking outside the header capsule
+        document.addEventListener('click', function (e) {
+          var mt = document.getElementById('menu-toggle');
+          var hdr = document.querySelector('header.topbar');
+          if (mt && mt.checked && hdr && !hdr.contains(e.target)) {
+            mt.checked = false;
+          }
+        });
+
+        // Ensure nav-indicator only sits on a single active desktop nav item
+        var indicators = document.querySelectorAll('header.topbar .nav-indicator');
+        for (var i = 1; i < indicators.length; i++) {
+          indicators[i].parentNode.removeChild(indicators[i]);
+        }
       });
     </script>

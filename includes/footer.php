@@ -32,7 +32,7 @@
         <div class="pl-d pl-left align-items-center gap-2" style="min-width: 0">
           <a id="pl-d-song-link" href="song-details.php" class="pl-song" style="min-width: 0; overflow: hidden; flex: 1"
             ><span id="pl-d-cover" class="cv cv48" style="background-size: cover; background-position: center"></span
-            ><span class="d-block" style="min-width: 0; overflow: hidden"
+            ><span id="pl-d-song-meta" class="d-block" style="min-width: 0; overflow: hidden"
               ><span id="pl-d-title" class="t d-block text-truncate">Select a song</span
               ><span id="pl-d-artist" class="a d-block text-truncate">musicSpot</span></span
             ></a
@@ -47,7 +47,7 @@
             ><i id="pl-d-next" class="bi bi-skip-end-fill" role="button" aria-label="Next" style="cursor: pointer"></i
             ><i id="pl-d-repeat" class="bi bi-repeat sm" role="button" aria-label="Repeat" style="cursor: pointer"></i>
           </div>
-          <div class="d-flex align-items-center gap-2 w-100">
+          <div class="pl-seek-row d-flex align-items-center gap-2 w-100">
             <span id="pl-d-current" class="mono muted">0:00</span>
             <div id="pl-d-seek" class="track flex-grow-1" style="cursor: pointer"><i id="pl-d-progress" class="" style="width: 0%"></i></div>
             <span id="pl-d-duration" class="mono muted">0:00</span>
@@ -62,7 +62,10 @@
           ><a id="pl-d-queue" href="#" class="btn-s btn-sm2 flex-shrink-0">Queue</a
           ><a id="pl-d-details" href="<?php echo $footerChevronHref; ?>" data-mode="<?php echo $footerChevronMode; ?>" class="btn-s btn-sm2 pl-details-btn flex-shrink-0" title="<?php echo $footerChevronLabel; ?>" aria-label="<?php echo $footerChevronLabel; ?>"
             ><i class="bi <?php echo $footerChevronIcon; ?>"></i
-          ></a>
+          ></a
+          ><button id="pl-d-expand" type="button" class="btn-s btn-sm2 pl-expand-btn flex-shrink-0" title="Expand player" aria-label="Expand full player"
+            ><i class="bi bi-arrows-expand-vertical"></i
+          ></button>
         </div>
       </div>
     </footer>
@@ -71,5 +74,70 @@
     <script src="assets/js/room-sync.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/room-sync.js'); ?>" defer></script>
     <script src="assets/js/song-menu.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/song-menu.js'); ?>" defer></script>
     <script src="assets/js/notifications.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/notifications.js'); ?>" defer></script>
+    <script src="assets/js/theme-fx.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/theme-fx.js'); ?>" defer></script>
+    <script>
+      // Morph footer player smoothly between full width and floating glass capsule on scroll
+      document.addEventListener('DOMContentLoaded', function () {
+        var footer = document.querySelector('footer.player');
+        if (!footer || document.body.classList.contains('is-now-playing')) return;
+
+        var expandBtn = document.getElementById('pl-d-expand');
+        var heart = document.getElementById('pl-d-heart');
+        var seek = document.getElementById('pl-d-seek');
+        var left = footer.querySelector('.pl-left');
+        var right = footer.querySelector('.pl-right');
+        var seekRow = footer.querySelector('.pl-seek-row');
+        var songMeta = document.getElementById('pl-d-song-meta');
+        var durEl = document.getElementById('pl-d-duration');
+
+        var pinnedFull = false;
+        var isCapsule = false;
+
+        function setCapsuleMode(next) {
+          if (next === isCapsule) return;
+          isCapsule = next;
+          footer.classList.toggle('is-capsule', isCapsule);
+          document.body.classList.toggle('pl-is-capsule', isCapsule);
+
+          // Move the exact same DOM elements (keeps all IDs and event listeners intact)
+          if (heart && left && right) {
+            if (isCapsule) right.insertBefore(heart, right.firstChild);
+            else left.appendChild(heart);
+          }
+          if (seek && songMeta && seekRow) {
+            if (isCapsule) songMeta.appendChild(seek);
+            else seekRow.insertBefore(seek, durEl || null);
+          }
+        }
+
+        function onScroll() {
+          var y = window.scrollY || window.pageYOffset || 0;
+          if (y <= 16) {
+            pinnedFull = false;
+            setCapsuleMode(false);
+          } else if (y > 80 && !pinnedFull) {
+            setCapsuleMode(true);
+          }
+        }
+
+        if (seek) {
+          seek.addEventListener('click', function (e) {
+            if (isCapsule) {
+              e.preventDefault();
+            }
+          });
+        }
+
+        if (expandBtn) {
+          expandBtn.addEventListener('click', function () {
+            pinnedFull = true;
+            setCapsuleMode(false);
+          });
+        }
+
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+      });
+    </script>
   </body>
 </html>

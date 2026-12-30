@@ -469,5 +469,16 @@ document.addEventListener('DOMContentLoaded', function () {
       });
   }
 
+  // Reload notes whenever the Now Playing page switches to another song without reloading
+  window.addEventListener('musicspot:song-details-changed', function (e) {
+    var nextSong = e && e.detail ? e.detail.song : null;
+    if (!nextSong || !nextSong.id || Number(nextSong.id) === Number(song.id)) return;
+    song = nextSong;
+    if (drawer && drawer.classList.contains('open')) {
+      closeDrawer();
+    }
+    loadNotes();
+  });
+
   loadNotes();
 });

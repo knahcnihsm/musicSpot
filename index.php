@@ -255,7 +255,7 @@ require_once __DIR__ . '/includes/header.php';
     </div>
   </div>
 
-  <div class="row g-4 sec">
+  <div class="row g-4 g-xl-5 sec">
     <!-- Left column: Search bar + Existing paginated All Songs list -->
     <div class="col-12 col-lg-8">
       <div class="field mb-3">
@@ -372,7 +372,7 @@ require_once __DIR__ . '/includes/header.php';
         </div>
       <?php endif; ?>
       <!-- 1. Recently Played Songs -->
-      <section class="card-ms p-3" aria-labelledby="recent-songs-heading">
+      <section class="card-ms p-3 p-md-4" aria-labelledby="recent-songs-heading">
         <div class="d-flex justify-content-between align-items-center mb-3 position-relative">
           <h2 id="recent-songs-heading" class="mb-0" style="font-size: 18px">Recently Played Songs</h2>
           <button
@@ -456,7 +456,7 @@ require_once __DIR__ . '/includes/header.php';
       </section>
 
       <!-- 2. Most Listened Songs -->
-      <section class="card-ms p-3" aria-labelledby="top-songs-heading">
+      <section class="card-ms p-3 p-md-4" aria-labelledby="top-songs-heading">
         <div class="d-flex justify-content-between align-items-center mb-3 position-relative">
           <h2 id="top-songs-heading" class="mb-0" style="font-size: 18px">Most Listened Songs</h2>
           <button
@@ -542,7 +542,7 @@ require_once __DIR__ . '/includes/header.php';
       </section>
 
       <!-- 3. Recommended Playlist (random songs on each refresh) -->
-      <section class="card-ms p-3" aria-labelledby="recommended-songs-heading">
+      <section class="card-ms p-3 p-md-4" aria-labelledby="recommended-songs-heading">
         <div class="d-flex justify-content-between align-items-center mb-3">
           <h2 id="recommended-songs-heading" class="mb-0" style="font-size: 18px">Recommended Playlist</h2>
           <span class="mono muted">Random</span>
@@ -586,7 +586,7 @@ require_once __DIR__ . '/includes/header.php';
       </section>
 
       <!-- 4. Recommended Artists (random unique artists on each refresh) -->
-      <section class="card-ms p-3" aria-labelledby="recommended-artists-heading">
+      <section class="card-ms p-3 p-md-4" aria-labelledby="recommended-artists-heading">
         <div class="d-flex justify-content-between align-items-center mb-3 position-relative">
           <h2 id="recommended-artists-heading" class="mb-0" style="font-size: 18px">Recommended Artists</h2>
           <button

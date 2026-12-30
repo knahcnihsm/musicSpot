@@ -86,6 +86,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var libraryPromise = null;
   var shufflePlayedIds = [];
   var upNextQueue = []; // Personal Up Next queue (per user ID in localStorage)
+  var lastPlaybackReason = '';
 
   // Load/save personal Up Next queue per user ID
   function loadPersonalQueue() {
@@ -366,7 +367,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // Update footer player text, cover, and duration
-  function updateFooterUI(song) {
+  function updateFooterUI(song, reason) {
     if (!song) return;
     if (dTitle) dTitle.textContent = song.title;
     if (dArtist) dArtist.textContent = song.artist;
@@ -389,17 +390,40 @@ document.addEventListener('DOMContentLoaded', function () {
     if (mSongLink) mSongLink.setAttribute('href', detailsUrl);
     updateHeartUI(false);
     highlightActiveRow();
-    emitPlaybackState();
+    emitPlaybackState(reason || 'load');
   }
 
   // Broadcast playback state so pages like Song Details stay in sync
-  function emitPlaybackState() {
+  function emitPlaybackState(reason) {
+    if (reason) lastPlaybackReason = reason;
     window.dispatchEvent(new CustomEvent('musicspot:playback-changed', {
       detail: {
         songId: currentSong ? Number(currentSong.id) : 0,
+        song: currentSong || null,
         paused: audio.paused,
         currentTime: audio.currentTime || 0,
-        duration: (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (currentSong ? Number(currentSong.duration) || 0 : 0)
+        duration: (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (currentSong ? Number(currentSong.duration) || 0 : 0),
+        reason: reason || ''
+      }
+    }));
+  }
+
+  // Broadcast shuffle & repeat changes for the Now Playing page
+  function emitModesState() {
+    window.dispatchEvent(new CustomEvent('musicspot:modes-changed', {
+      detail: {
+        shuffle: shuffleOn,
+        repeat: repeatMode
+      }
+    }));
+  }
+
+  // Broadcast volume & mute changes for the Now Playing page
+  function emitVolumeState() {
+    window.dispatchEvent(new CustomEvent('musicspot:volume-changed', {
+      detail: {
+        volume: audio.volume,
+        muted: audio.muted
       }
     }));
   }
@@ -407,7 +431,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // Update shuffle and repeat button colors
   function updateModeIcons() {
     if (dShuffle) {
-      dShuffle.style.color = shuffleOn ? 'var(--sage)' : '';
+      dShuffle.style.color = shuffleOn ? 'var(--accent)' : '';
     }
     if (dRepeat) {
       if (repeatMode === 'off') {
@@ -415,12 +439,13 @@ document.addEventListener('DOMContentLoaded', function () {
         dRepeat.style.color = '';
       } else if (repeatMode === 'all') {
         dRepeat.className = 'bi bi-repeat sm';
-        dRepeat.style.color = 'var(--sage)';
+        dRepeat.style.color = 'var(--accent)';
       } else {
         dRepeat.className = 'bi bi-repeat-1 sm';
-        dRepeat.style.color = 'var(--sage)';
+        dRepeat.style.color = 'var(--accent)';
       }
     }
+    emitModesState();
   }
 
   // Update volume bar and speaker icon
@@ -436,6 +461,7 @@ document.addEventListener('DOMContentLoaded', function () {
         dVolIcon.className = 'bi bi-volume-up';
       }
     }
+    emitVolumeState();
   }
 
   // Save play event in the play_history table
@@ -452,7 +478,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // Load a song and optionally start playing it
-  function loadSong(song, autoPlay, startTime, bypassRoomQueue) {
+  function loadSong(song, autoPlay, startTime, bypassRoomQueue, reason) {
     if (!song || !song.audio_url) return;
 
     // While inside a room, clicking any song adds it to the shared room queue instead of playing locally
@@ -474,7 +500,7 @@ document.addEventListener('DOMContentLoaded', function () {
     pendingSeekTime = startTime > 0 ? startTime : 0;
     audio.src = song.audio_url;
     audio.load();
-    updateFooterUI(song);
+    updateFooterUI(song, reason || 'load');
     saveState();
 
     if (autoPlay) {
@@ -1260,25 +1286,30 @@ document.addEventListener('DOMContentLoaded', function () {
     queuePopupEl.appendChild(listWrap);
   }
 
-  if (dQueue) {
-    dQueue.addEventListener('click', function (e) {
+  // Helper to toggle the shared Queue popup (works from footer or Now Playing view)
+  function toggleQueuePopup(e) {
+    if (e) {
       e.preventDefault();
       e.stopPropagation();
-      if (!queuePopupEl) {
-        queuePopupEl = document.createElement('div');
-        queuePopupEl.id = 'pl-queue-popup';
-        queuePopupEl.className = 'pl-queue-popup d-none';
-        queuePopupEl.setAttribute('role', 'dialog');
-        queuePopupEl.setAttribute('aria-label', 'Queue');
-        queuePopupEl.addEventListener('click', function (ev) { ev.stopPropagation(); });
-        document.body.appendChild(queuePopupEl);
-      }
-      var opening = queuePopupEl.classList.contains('d-none');
-      queuePopupEl.classList.toggle('d-none', !opening);
-      if (opening) {
-        renderQueuePopup();
-      }
-    });
+    }
+    if (!queuePopupEl) {
+      queuePopupEl = document.createElement('div');
+      queuePopupEl.id = 'pl-queue-popup';
+      queuePopupEl.className = 'pl-queue-popup d-none';
+      queuePopupEl.setAttribute('role', 'dialog');
+      queuePopupEl.setAttribute('aria-label', 'Queue');
+      queuePopupEl.addEventListener('click', function (ev) { ev.stopPropagation(); });
+      document.body.appendChild(queuePopupEl);
+    }
+    var opening = queuePopupEl.classList.contains('d-none');
+    queuePopupEl.classList.toggle('d-none', !opening);
+    if (opening) {
+      renderQueuePopup();
+    }
+  }
+
+  if (dQueue) {
+    dQueue.addEventListener('click', toggleQueuePopup);
   }
 
   document.addEventListener('click', closeQueuePopup);
@@ -1352,6 +1383,64 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   });
 
+  // Toggle shuffle & repeat helpers
+  function toggleShuffleMode() {
+    shuffleOn = !shuffleOn;
+    if (shuffleOn) {
+      shufflePlayedIds = currentSong ? [Number(currentSong.id)] : [];
+    } else {
+      shufflePlayedIds = [];
+    }
+    updateModeIcons();
+    saveState();
+  }
+
+  function cycleRepeatMode() {
+    if (repeatMode === 'off') repeatMode = 'all';
+    else if (repeatMode === 'all') repeatMode = 'one';
+    else repeatMode = 'off';
+    updateModeIcons();
+    saveState();
+  }
+
+  function setVolumeRatio(ratio) {
+    var r = Math.max(0, Math.min(1, Number(ratio) || 0));
+    audio.muted = false;
+    audio.volume = r;
+    if (r > 0) lastVolume = r;
+    updateVolumeUI();
+    saveState();
+  }
+
+  function toggleMuteAudio() {
+    if (audio.muted || audio.volume === 0) {
+      audio.muted = false;
+      audio.volume = lastVolume > 0 ? lastVolume : 0.75;
+    } else {
+      lastVolume = audio.volume;
+      audio.muted = true;
+    }
+    updateVolumeUI();
+    saveState();
+  }
+
+  function seekToRatio(ratio) {
+    if (!isFinite(audio.duration) || audio.duration <= 0) return;
+    var r = Math.max(0, Math.min(1, Number(ratio) || 0));
+    var newTime = r * audio.duration;
+    audio.currentTime = newTime;
+    saveState();
+    emitPlaybackState('seek');
+    if (roomHandler && !applyingFromRoom && currentSong) {
+      roomHandler({
+        type: 'seek',
+        song: currentSong,
+        position: newTime,
+        isPlaying: !audio.paused
+      });
+    }
+  }
+
   // Expose helper so pages like My Music & Song Details stay synced with the footer player
   window.musicSpotPlayer = {
     playSong: function (song) {
@@ -1367,6 +1456,17 @@ document.addEventListener('DOMContentLoaded', function () {
         loadSong(song, true, 0);
       }
     },
+    togglePlay: togglePlay,
+    playPrev: playPrevious,
+    playNext: function () { playNext(false); },
+    toggleShuffle: toggleShuffleMode,
+    cycleRepeat: cycleRepeatMode,
+    getModes: function () { return { shuffle: shuffleOn, repeat: repeatMode }; },
+    seekToRatio: seekToRatio,
+    setVolumeRatio: setVolumeRatio,
+    toggleMute: toggleMuteAudio,
+    getVolumeState: function () { return { volume: audio.volume, muted: audio.muted }; },
+    toggleQueuePopup: toggleQueuePopup,
     isLiked: function (songId) {
       return likedSongIds.has(Number(songId));
     },
@@ -1402,9 +1502,11 @@ document.addEventListener('DOMContentLoaded', function () {
     getAudioState: function () {
       return {
         songId: currentSong ? Number(currentSong.id) : 0,
+        song: currentSong || null,
         paused: audio.paused,
         currentTime: audio.currentTime || 0,
-        duration: (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (currentSong ? Number(currentSong.duration) || 0 : 0)
+        duration: (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (currentSong ? Number(currentSong.duration) || 0 : 0),
+        reason: lastPlaybackReason
       };
     },
     setSongs: function (list) {
@@ -1444,7 +1546,7 @@ document.addEventListener('DOMContentLoaded', function () {
         pendingSeekTime = targetPos;
         audio.src = song.audio_url;
         audio.load();
-        updateFooterUI(song);
+        updateFooterUI(song, 'remote');
         if (dCurrent) dCurrent.textContent = formatTime(targetPos);
       } else if (audio.readyState >= 1) {
         var drift = Math.abs((audio.currentTime || 0) - targetPos);
@@ -1569,7 +1671,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (saved.song) {
       // Load without auto-play so browsers do not block resume after navigation
-      loadSong(saved.song, false, Number(saved.time) || 0, true);
+      loadSong(saved.song, false, Number(saved.time) || 0, true, 'restore');
       if (dCurrent) dCurrent.textContent = formatTime(Number(saved.time) || 0);
     }
 

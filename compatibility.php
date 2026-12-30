@@ -494,10 +494,10 @@ require_once __DIR__ . '/includes/header.php';
           <span class="mono muted">Last 6 Months</span>
         </div>
         <svg viewBox="0 0 560 152" class="w-100" role="img" aria-label="Listening history comparison, last 6 months" style="height: 152px">
-          <line x1="20" y1="122" x2="540" y2="122" stroke="#30363d" stroke-width="1" />
+          <line x1="20" y1="122" x2="540" y2="122" stroke="#2E333B" stroke-width="1" />
           <polyline
             fill="none"
-            stroke="#8FA9C4"
+            stroke="#A9C0B0"
             stroke-width="3"
             stroke-linejoin="round"
             stroke-linecap="round"
@@ -505,7 +505,7 @@ require_once __DIR__ . '/includes/header.php';
           />
           <polyline
             fill="none"
-            stroke="#B1A2C7"
+            stroke="#9AA3AF"
             stroke-width="3"
             stroke-dasharray="6 5"
             stroke-linecap="round"
@@ -513,7 +513,7 @@ require_once __DIR__ . '/includes/header.php';
             points="<?php echo $frPoints; ?>"
           />
           <?php foreach ($monthLabels as $i => $mLabel): ?>
-            <text x="<?php echo $xs[$i]; ?>" y="144" fill="#a6abb2" font-size="11" text-anchor="middle" font-family="Source Code Pro, monospace">
+            <text x="<?php echo $xs[$i]; ?>" y="144" fill="#9AA3AF" font-size="11" text-anchor="middle" font-family="Source Code Pro, monospace">
               <?php echo htmlspecialchars($mLabel, ENT_QUOTES, 'UTF-8'); ?>
             </text>
           <?php endforeach; ?>

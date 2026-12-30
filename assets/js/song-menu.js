@@ -681,11 +681,11 @@
 
     menuEl.classList.remove('d-none');
 
-    // Position safely inside viewport & ABOVE the footer player if near the bottom
+    // Position safely inside viewport & ABOVE the footer player (unless footer is hidden on Now Playing)
     var rect = anchorEl.getBoundingClientRect();
     var mWidth = menuEl.offsetWidth || 200;
     var mHeight = menuEl.offsetHeight || 210;
-    var safeBottom = window.innerHeight - 84;
+    var safeBottom = window.innerHeight - (document.body.classList.contains('is-now-playing') ? 16 : 84);
 
     var left = rect.right - mWidth;
     left = Math.max(10, Math.min(window.innerWidth - mWidth - 10, left));
@@ -758,21 +758,22 @@
       if (id && sidebarMap[String(id)]) addToRow(row, sidebarMap[String(id)]);
     });
 
-    // Attach to any static .js-sd-more buttons on song-details.php
-    var sdDataEl = document.getElementById('song-details-data');
-    if (sdDataEl) {
-      try {
-        var sdSong = JSON.parse(sdDataEl.textContent);
-        if (sdSong && sdSong.id) {
-          document.querySelectorAll('.js-sd-more').forEach(function (btn) {
-            btn.addEventListener('click', function (e) {
-              e.preventDefault();
-              e.stopPropagation();
-              openMenu(sdSong, btn);
-            });
-          });
-        }
-      } catch (e) {}
+    // Attach to any static .js-sd-more buttons on song-details.php (always reads live song)
+    if (document.getElementById('song-details-data')) {
+      document.querySelectorAll('.js-sd-more').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          var liveEl = document.getElementById('song-details-data');
+          if (!liveEl) return;
+          try {
+            var liveSong = JSON.parse(liveEl.textContent);
+            if (liveSong && liveSong.id) {
+              openMenu(liveSong, btn);
+            }
+          } catch (err) {}
+        });
+      });
     }
   }
 

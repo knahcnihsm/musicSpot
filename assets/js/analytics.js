@@ -211,8 +211,8 @@ document.addEventListener('DOMContentLoaded', function () {
         datasets: [{
           label: 'Listening Minutes',
           data: values,
-          backgroundColor: 'rgba(143, 169, 196, 0.78)',
-          hoverBackgroundColor: '#a8bfae',
+          backgroundColor: 'rgba(169, 192, 176, 0.75)',
+          hoverBackgroundColor: '#95B09E',
           borderRadius: 6,
           maxBarThickness: 28
         }]
@@ -223,11 +223,11 @@ document.addEventListener('DOMContentLoaded', function () {
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: '#222831',
-            borderColor: '#30363d',
+            backgroundColor: '#1A1D22',
+            borderColor: '#2E333B',
             borderWidth: 1,
-            titleColor: '#f1f0eb',
-            bodyColor: '#a8bfae',
+            titleColor: '#F2F4F7',
+            bodyColor: '#A9C0B0',
             callbacks: {
               label: function (context) {
                 return context.parsed.y + ' min';
@@ -238,12 +238,12 @@ document.addEventListener('DOMContentLoaded', function () {
         scales: {
           x: {
             grid: { display: false },
-            ticks: { color: '#a6abb2', font: { size: 11 } }
+            ticks: { color: '#9AA3AF', font: { size: 11 } }
           },
           y: {
             beginAtZero: true,
-            grid: { color: 'rgba(48, 54, 61, 0.6)' },
-            ticks: { color: '#a6abb2', font: { size: 11 } }
+            grid: { color: 'rgba(46, 51, 59, 0.7)' },
+            ticks: { color: '#9AA3AF', font: { size: 11 } }
           }
         }
       }

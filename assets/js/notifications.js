@@ -178,13 +178,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
   btn.addEventListener('click', function (e) {
     e.stopPropagation();
-    // Close Mood dropdown if open
-    var moodMenu = document.getElementById('header-mood-menu');
-    var moodBtn = document.getElementById('header-mood-btn');
-    if (moodMenu && moodBtn) {
-      moodMenu.classList.add('d-none');
-      moodBtn.setAttribute('aria-expanded', 'false');
-    }
+    // Close other header dropdowns if open
+    ['header-mood', 'header-more', 'header-user'].forEach(function (prefix) {
+      var m = document.getElementById(prefix + '-menu');
+      var b = document.getElementById(prefix + '-btn');
+      if (m && b) {
+        m.classList.add('d-none');
+        b.setAttribute('aria-expanded', 'false');
+      }
+    });
 
     var opening = menu.classList.contains('d-none');
     menu.classList.toggle('d-none', !opening);
