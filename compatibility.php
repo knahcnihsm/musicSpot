@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/includes/avatar.php';
+require_once __DIR__ . '/includes/artist-image.php';
 
 // Encode each path segment safely for spaces, Tamil text, and special characters
 function encodeMediaUrl(string $path): string
@@ -33,17 +34,20 @@ function getInitials(string $fullName, string $username): string
     return mb_strtoupper(mb_substr($source, 0, 2));
 }
 
-// Split artist field by commas, trim, and ignore "Unknown Artist"
+// Split artist field by commas, trim, merge aliases, and ignore "Unknown Artist"
 function splitArtists(string $artistField): array
 {
     $result = [];
     foreach (explode(',', $artistField) as $part) {
-        $name = trim($part);
-        if ($name === '' || strcasecmp($name, 'Unknown Artist') === 0) {
+        $raw = trim($part);
+        if ($raw === '' || strcasecmp($raw, 'Unknown Artist') === 0) {
             continue;
         }
-        $key = mb_strtolower($name);
-        $result[$key] = $name; // map lowercase key -> display name
+        $canon = getCanonicalArtistName($raw);
+        $key = getCanonicalArtistKey($canon);
+        if ($key !== '') {
+            $result[$key] = $canon;
+        }
     }
     return $result;
 }
@@ -148,6 +152,7 @@ function loadUserMusicData(
     $artistKeys = [];      // lower artist => display name (from all songs in set)
     $artistPlays = [];     // lower artist => play count
     $artistNames = [];     // lower artist => display name (from plays)
+    $artistCovers = [];    // lower artist => fallback song cover URL
     $totalPlays = 0;
     $monthlyPlays = array_fill_keys($monthKeys, 0);
 
@@ -195,6 +200,9 @@ function loadUserMusicData(
                 $artistKeys[$key] = $display;
                 $artistNames[$key] = $display;
                 $artistPlays[$key] = ($artistPlays[$key] ?? 0) + 1;
+                if (empty($artistCovers[$key]) && !empty($row['cover_path'])) {
+                    $artistCovers[$key] = encodeMediaUrl((string) $row['cover_path']);
+                }
             }
         }
         $stmt->close();
@@ -253,6 +261,7 @@ function loadUserMusicData(
         'artists' => $artistKeys,
         'artist_plays' => $artistPlays,
         'artist_names' => $artistNames,
+        'artist_covers' => $artistCovers,
         'top_artist' => $topArtist,
         'total_plays' => $totalPlays,
         'monthly_plays' => $monthlyPlays,
@@ -345,8 +354,10 @@ if ($friendUser) {
         $frP = $friendData['artist_plays'][$k] ?? 0;
         $myPct = $myData['total_plays'] > 0 ? (int) round(($myP / $myData['total_plays']) * 100) : 0;
         $frPct = $friendData['total_plays'] > 0 ? (int) round(($frP / $friendData['total_plays']) * 100) : 0;
+        $fallbackCover = $myData['artist_covers'][$k] ?? ($friendData['artist_covers'][$k] ?? '');
         $topArtistsComparison[] = [
             'name' => $allNames[$k],
+            'image_url' => getArtistImage($allNames[$k], $fallbackCover),
             'my_pct' => $myPct,
             'fr_pct' => $frPct,
         ];
@@ -477,8 +488,22 @@ require_once __DIR__ . '/includes/header.php';
         <?php else: ?>
           <?php foreach ($topArtistsComparison as $ta): ?>
             <div class="genre">
-              <div class="row1">
-                <span><?php echo htmlspecialchars($ta['name'], ENT_QUOTES, 'UTF-8'); ?></span>
+              <div class="row1 align-items-center">
+                <span class="d-inline-flex align-items-center gap-2 min-w-0">
+                  <span class="ms-artist-thumb-32">
+                    <?php if ($ta['image_url'] !== ''): ?>
+                      <img
+                        src="<?php echo htmlspecialchars($ta['image_url'], ENT_QUOTES, 'UTF-8'); ?>"
+                        alt="<?php echo htmlspecialchars($ta['name'], ENT_QUOTES, 'UTF-8'); ?>"
+                        class="ms-artist-img"
+                        loading="lazy"
+                      />
+                    <?php else: ?>
+                      <?php echo htmlspecialchars(getArtistInitials($ta['name']), ENT_QUOTES, 'UTF-8'); ?>
+                    <?php endif; ?>
+                  </span>
+                  <span class="text-truncate"><?php echo htmlspecialchars($ta['name'], ENT_QUOTES, 'UTF-8'); ?></span>
+                </span>
                 <b class="muted">You <?php echo $ta['my_pct']; ?>% / <?php echo htmlspecialchars($frDisplay, ENT_QUOTES, 'UTF-8'); ?> <?php echo $ta['fr_pct']; ?>%</b>
               </div>
               <div class="track h8 mb-1"><i style="width: <?php echo $ta['my_pct']; ?>%"></i></div>
@@ -548,7 +573,15 @@ require_once __DIR__ . '/includes/header.php';
               </div>
               <div class="s-end">
                 <span class="d-none d-sm-inline"><?php echo htmlspecialchars($song['duration_f'], ENT_QUOTES, 'UTF-8'); ?></span>
-                <i class="bi bi-play-fill"></i>
+                <button
+                  type="button"
+                  class="ms-row-play-btn js-sidebar-play-btn"
+                  data-song-id="<?php echo $song['id']; ?>"
+                  data-song-title="<?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                  aria-label="Play <?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                >
+                  <i class="bi bi-play-fill"></i>
+                </button>
               </div>
             </div>
           <?php endforeach; ?>

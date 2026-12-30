@@ -9,6 +9,7 @@ if (!isset($_SESSION['user_id'])) {
 }
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/artist-image.php';
 
 function encodeMediaUrl(string $path): string
 {
@@ -27,39 +28,53 @@ function formatDuration(int $seconds): string
     return $mins . ':' . str_pad((string) $secs, 2, '0', STR_PAD_LEFT);
 }
 
-$artist = trim((string) ($_GET['artist'] ?? ''));
+$rawArtist = trim((string) ($_GET['artist'] ?? ''));
 
-if ($artist === '') {
+if ($rawArtist === '') {
     echo json_encode(['ok' => true, 'artist' => '', 'songs' => []]);
     exit;
 }
 
-$stmt = $conn->prepare(
+$canonArtist = getCanonicalArtistName($rawArtist);
+$targetKey = getCanonicalArtistKey($canonArtist);
+
+$result = $conn->query(
     'SELECT id, title, artist, album, cover_path, audio_path, duration
      FROM songs
-     WHERE artist = ?
      ORDER BY title ASC'
 );
-$stmt->bind_param('s', $artist);
-$stmt->execute();
-$result = $stmt->get_result();
 
 $songs = [];
-while ($row = $result->fetch_assoc()) {
-    $songs[] = [
-        'id'         => (int) $row['id'],
-        'title'      => $row['title'],
-        'artist'     => $row['artist'],
-        'album'      => $row['album'] ?? '',
-        'cover_url'  => !empty($row['cover_path']) ? encodeMediaUrl($row['cover_path']) : '',
-        'audio_url'  => encodeMediaUrl($row['audio_path']),
-        'duration'   => (int) $row['duration'],
-        'duration_f' => formatDuration((int) $row['duration']),
-    ];
+if ($result) {
+    while ($row = $result->fetch_assoc()) {
+        $matched = false;
+        foreach (explode(',', (string) ($row['artist'] ?? '')) as $part) {
+            $trimmed = trim($part);
+            if ($trimmed === '' || strcasecmp($trimmed, 'Unknown Artist') === 0) {
+                continue;
+            }
+            if (getCanonicalArtistKey($trimmed) === $targetKey) {
+                $matched = true;
+                break;
+            }
+        }
+        if (!$matched) {
+            continue;
+        }
+        $songs[] = [
+            'id'         => (int) $row['id'],
+            'title'      => $row['title'],
+            'artist'     => $row['artist'],
+            'album'      => $row['album'] ?? '',
+            'cover_url'  => !empty($row['cover_path']) ? encodeMediaUrl($row['cover_path']) : '',
+            'audio_url'  => encodeMediaUrl($row['audio_path']),
+            'duration'   => (int) $row['duration'],
+            'duration_f' => formatDuration((int) $row['duration']),
+        ];
+    }
 }
-$stmt->close();
 
 echo json_encode(
-    ['ok' => true, 'artist' => $artist, 'songs' => $songs],
+    ['ok' => true, 'artist' => $canonArtist, 'songs' => $songs],
     JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
 );

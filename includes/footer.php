@@ -75,6 +75,7 @@
     <script src="assets/js/song-menu.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/song-menu.js'); ?>" defer></script>
     <script src="assets/js/notifications.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/notifications.js'); ?>" defer></script>
     <script src="assets/js/theme-fx.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/theme-fx.js'); ?>" defer></script>
+    <script src="assets/js/snow.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/snow.js'); ?>" defer></script>
     <script>
       // Morph footer player smoothly between full width and floating glass capsule on scroll
       document.addEventListener('DOMContentLoaded', function () {

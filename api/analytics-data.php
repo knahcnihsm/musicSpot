@@ -2,13 +2,22 @@
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
+// Require login; all analytics data belongs to the logged-in user only
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
-    echo json_encode(['ok' => false, 'error' => 'Not logged in']);
+    echo json_encode(['ok' => false, 'error' => 'Please log in first.']);
     exit;
 }
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../includes/artist-image.php';
+
+function sendJson(array $data, int $status = 200): void
+{
+    http_response_code($status);
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
 
 function encodeMediaUrl(string $path): string
 {
@@ -27,6 +36,20 @@ function formatDuration(int $seconds): string
     return $mins . ':' . str_pad((string) $secs, 2, '0', STR_PAD_LEFT);
 }
 
+function formatListeningTime(int $seconds): string
+{
+    if ($seconds <= 0) {
+        return '0 min';
+    }
+    $totalMins = (int) round($seconds / 60);
+    if ($totalMins < 60) {
+        return $totalMins . ' min';
+    }
+    $hours = intdiv($totalMins, 60);
+    $mins = $totalMins % 60;
+    return $mins > 0 ? ($hours . 'h ' . $mins . 'm') : ($hours . 'h');
+}
+
 function timeAgo(string $datetime): string
 {
     $ts = strtotime($datetime);
@@ -41,98 +64,198 @@ function timeAgo(string $datetime): string
     return date('M j', $ts);
 }
 
+function mapSongRow(array $row): array
+{
+    $dur = (int) ($row['duration'] ?? 0);
+    return [
+        'id' => (int) $row['id'],
+        'title' => (string) $row['title'],
+        'artist' => (string) $row['artist'],
+        'album' => (string) ($row['album'] ?? ''),
+        'cover_url' => !empty($row['cover_path']) ? encodeMediaUrl((string) $row['cover_path']) : '',
+        'audio_url' => !empty($row['audio_path']) ? encodeMediaUrl((string) $row['audio_path']) : '',
+        'duration' => $dur,
+        'duration_f' => formatDuration($dur),
+        'play_count' => isset($row['play_count']) ? (int) $row['play_count'] : 0,
+        'day_peak' => isset($row['day_peak']) ? (int) $row['day_peak'] : 0,
+        'last_played' => isset($row['last_played_at']) ? timeAgo((string) $row['last_played_at']) : '',
+    ];
+}
+
+// Fetch top 5 songs played by the user in a given calendar year
+function getYearTopSongs(mysqli $conn, int $userId, int $year): array
+{
+    $start = sprintf('%04d-01-01 00:00:00', $year);
+    $end = sprintf('%04d-12-31 23:59:59', $year);
+    $stmt = $conn->prepare(
+        'SELECT s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration,
+                COUNT(ph.id) AS play_count, MAX(ph.played_at) AS last_played_at
+         FROM play_history ph
+         INNER JOIN songs s ON s.id = ph.song_id
+         WHERE ph.user_id = ? AND ph.played_at BETWEEN ? AND ?
+         GROUP BY s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration
+         ORDER BY play_count DESC, last_played_at DESC
+         LIMIT 5'
+    );
+    $stmt->bind_param('iss', $userId, $start, $end);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    $list = [];
+    while ($row = $res->fetch_assoc()) {
+        $list[] = mapSongRow($row);
+    }
+    $stmt->close();
+    return $list;
+}
+
+// Split artists by comma, ignore "Unknown Artist", tally plays and keep a song cover URL
+function getTopArtists(mysqli $conn, int $userId, string $startDate, string $endDate, int $limit = 5): array
+{
+    $stmt = $conn->prepare(
+        'SELECT s.artist, s.cover_path, COUNT(ph.id) AS play_count
+         FROM play_history ph
+         INNER JOIN songs s ON s.id = ph.song_id
+         WHERE ph.user_id = ? AND ph.played_at BETWEEN ? AND ?
+         GROUP BY s.id, s.artist, s.cover_path
+         ORDER BY play_count DESC'
+    );
+    $stmt->bind_param('iss', $userId, $startDate, $endDate);
+    $stmt->execute();
+    $res = $stmt->get_result();
+
+    $buckets = [];
+    while ($row = $res->fetch_assoc()) {
+        $rawArtist = (string) ($row['artist'] ?? '');
+        $plays = (int) ($row['play_count'] ?? 0);
+        $coverPath = (string) ($row['cover_path'] ?? '');
+        $coverUrl = $coverPath !== '' ? encodeMediaUrl($coverPath) : '';
+
+        $parts = explode(',', $rawArtist);
+        $seenInSong = [];
+        foreach ($parts as $part) {
+            $rawName = trim($part);
+            if ($rawName === '' || strcasecmp($rawName, 'Unknown Artist') === 0) {
+                continue;
+            }
+            $name = getCanonicalArtistName($rawName);
+            $key = getCanonicalArtistKey($name);
+            if ($key === '' || isset($seenInSong[$key])) {
+                continue;
+            }
+            $seenInSong[$key] = true;
+
+            if (!isset($buckets[$key])) {
+                $buckets[$key] = [
+                    'artist' => $name,
+                    'play_count' => 0,
+                    'cover_url' => '',
+                ];
+            }
+            $buckets[$key]['play_count'] += $plays;
+            if ($buckets[$key]['cover_url'] === '' && $coverUrl !== '') {
+                $buckets[$key]['cover_url'] = $coverUrl;
+            }
+        }
+    }
+    $stmt->close();
+
+    usort($buckets, static function (array $a, array $b): int {
+        if ($b['play_count'] !== $a['play_count']) {
+            return $b['play_count'] <=> $a['play_count'];
+        }
+        return strcasecmp($a['artist'], $b['artist']);
+    });
+
+    $top = array_slice(array_values($buckets), 0, $limit);
+    foreach ($top as &$item) {
+        $img = getArtistImage($item['artist'], $item['cover_url']);
+        $item['image_url'] = $img;
+        $item['cover_url'] = $img;
+    }
+    unset($item);
+
+    return $top;
+}
+
 $userId = (int) $_SESSION['user_id'];
-$range = strtolower(trim((string) ($_GET['range'] ?? 'monthly')));
-if (!in_array($range, ['weekly', 'monthly', 'yearly'], true)) {
-    $range = 'monthly';
-}
-
-// Check which optional tables/columns exist in the real database
+$action = strtolower(trim((string) ($_GET['action'] ?? '')));
 $hasPlayHistory = ($r = $conn->query("SHOW TABLES LIKE 'play_history'")) && $r->num_rows > 0;
-$hasGenreCol    = ($r = $conn->query("SHOW COLUMNS FROM songs LIKE 'genre'")) && $r->num_rows > 0;
-$hasLikesTable  = false;
-$likesTableName = '';
-if (($r = $conn->query("SHOW TABLES LIKE 'liked_songs'")) && $r->num_rows > 0) {
-    $hasLikesTable = true;
-    $likesTableName = 'liked_songs';
-} elseif (($r = $conn->query("SHOW TABLES LIKE 'likes'")) && $r->num_rows > 0) {
-    $hasLikesTable = true;
-    $likesTableName = 'likes';
+$nowYear = (int) date('Y');
+
+// Single-year endpoint for the year dropdowns
+if ($action === 'year') {
+    $year = (int) ($_GET['year'] ?? $nowYear);
+    if ($year < 2000 || $year > $nowYear + 1) {
+        sendJson(['ok' => false, 'error' => 'Invalid year.'], 400);
+    }
+    $songs = $hasPlayHistory ? getYearTopSongs($conn, $userId, $year) : [];
+    sendJson([
+        'ok' => true,
+        'year' => $year,
+        'songs' => $songs,
+    ]);
 }
 
-$nowYear = (int) date('Y');
-$nowMonth = (int) date('m');
+// Normalize filter range (accepts week/month/year and legacy weekly/monthly/yearly)
+$rawRange = strtolower(trim((string) ($_GET['range'] ?? 'month')));
+$rangeMap = [
+    'week' => 'week',
+    'weekly' => 'week',
+    'month' => 'month',
+    'monthly' => 'month',
+    'year' => 'year',
+    'yearly' => 'year',
+];
+$range = $rangeMap[$rawRange] ?? 'month';
 
-// Determine date range boundaries for current period and previous period
-if ($range === 'weekly') {
+if ($range === 'week') {
     $startDate = date('Y-m-d 00:00:00', strtotime('-6 days'));
-    $endDate   = date('Y-m-d 23:59:59');
-    $prevStart = date('Y-m-d 00:00:00', strtotime('-13 days'));
-    $prevEnd   = date('Y-m-d 23:59:59', strtotime('-7 days'));
-    $periodDays = 7;
-    $chartTitle = 'Weekly Listening Statistics';
-    $chartSubtitle = 'Minutes listened per day (last 7 days)';
-} elseif ($range === 'yearly') {
+    $endDate = date('Y-m-d 23:59:59');
+} elseif ($range === 'year') {
     $startDate = $nowYear . '-01-01 00:00:00';
-    $endDate   = $nowYear . '-12-31 23:59:59';
-    $prevStart = ($nowYear - 1) . '-01-01 00:00:00';
-    $prevEnd   = ($nowYear - 1) . '-12-31 23:59:59';
-    $periodDays = (int) date('z') + 1;
-    $chartTitle = 'Yearly Listening Statistics';
-    $chartSubtitle = 'Minutes listened per month (' . $nowYear . ')';
+    $endDate = $nowYear . '-12-31 23:59:59';
 } else {
     $daysInMonth = (int) date('t');
+    $nowMonth = (int) date('m');
     $startDate = sprintf('%04d-%02d-01 00:00:00', $nowYear, $nowMonth);
-    $endDate   = sprintf('%04d-%02d-%02d 23:59:59', $nowYear, $nowMonth, $daysInMonth);
-    $prevTs    = strtotime('first day of last month');
-    $prevStart = date('Y-m-01 00:00:00', $prevTs);
-    $prevEnd   = date('Y-m-t 23:59:59', $prevTs);
-    $periodDays = max(1, (int) date('j'));
-    $chartTitle = 'Monthly Listening Statistics';
-    $chartSubtitle = 'Minutes listened per day (' . date('F Y') . ')';
+    $endDate = sprintf('%04d-%02d-%02d 23:59:59', $nowYear, $nowMonth, $daysInMonth);
 }
+
+$includeStatic = !isset($_GET['filter_only']) || $_GET['filter_only'] !== '1';
 
 $response = [
     'ok' => true,
     'range' => $range,
     'has_play_history' => $hasPlayHistory,
-    'has_genre_column' => $hasGenreCol,
-    'has_likes_table' => $hasLikesTable,
-    'chart_title' => $chartTitle,
-    'chart_subtitle' => $chartSubtitle,
     'stats' => [
-        'total_minutes' => 0,
         'total_plays' => 0,
-        'unique_tracks' => 0,
-        'repeat_rate' => 0,
-        'growth_pct' => null,
-        'avg_min_per_day' => 0,
-        'most_played_song' => null,
+        'listening_time_f' => '0 min',
+        'unique_songs' => 0,
+        'top_artist' => null,
     ],
-    'chart' => [
-        'labels' => [],
-        'values' => [],
-    ],
-    'genres' => [],
     'most_listened' => [],
-    'most_liked' => [],
-    'most_repeated' => [],
     'recently_played' => [],
+    'most_repeated' => [],
     'most_listened_artists' => [],
-    'previous_years_favorites' => [],
-    'top_songs_of_year' => [],
-    'current_year' => $nowYear,
 ];
 
-if (!$hasPlayHistory) {
-    echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
+if ($includeStatic) {
+    $response['chart'] = ['labels' => [], 'values' => []];
+    $response['years'] = [$nowYear, $nowYear - 1];
+    $response['current_year'] = $nowYear;
+    $response['previous_year'] = $nowYear - 1;
+    $response['year_current'] = [];
+    $response['year_previous'] = [];
 }
 
-// 1. Summary stats for selected period
+if (!$hasPlayHistory) {
+    sendJson($response);
+}
+
+// 1. Stats for selected range (Total Plays, approx. Listening Time, Unique Songs)
 $statStmt = $conn->prepare(
     'SELECT COUNT(ph.id) AS total_plays,
-            COUNT(DISTINCT ph.song_id) AS unique_tracks,
+            COUNT(DISTINCT ph.song_id) AS unique_songs,
             COALESCE(SUM(s.duration), 0) AS total_seconds
      FROM play_history ph
      INNER JOIN songs s ON s.id = ph.song_id
@@ -143,162 +266,18 @@ $statStmt->execute();
 $statRow = $statStmt->get_result()->fetch_assoc();
 $statStmt->close();
 
-$totalPlays = (int) ($statRow['total_plays'] ?? 0);
-$uniqueTracks = (int) ($statRow['unique_tracks'] ?? 0);
-$totalSeconds = (int) ($statRow['total_seconds'] ?? 0);
-$totalMinutes = round($totalSeconds / 60, 1);
-$repeatRate = $totalPlays > 0 ? (int) round((($totalPlays - $uniqueTracks) / $totalPlays) * 100) : 0;
+$response['stats']['total_plays'] = (int) ($statRow['total_plays'] ?? 0);
+$response['stats']['unique_songs'] = (int) ($statRow['unique_songs'] ?? 0);
+$response['stats']['listening_time_f'] = formatListeningTime((int) ($statRow['total_seconds'] ?? 0));
 
-// Previous period seconds for growth comparison
-$prevStmt = $conn->prepare(
-    'SELECT COALESCE(SUM(s.duration), 0) AS prev_seconds
-     FROM play_history ph
-     INNER JOIN songs s ON s.id = ph.song_id
-     WHERE ph.user_id = ? AND ph.played_at BETWEEN ? AND ?'
-);
-$prevStmt->bind_param('iss', $userId, $prevStart, $prevEnd);
-$prevStmt->execute();
-$prevSeconds = (int) ($prevStmt->get_result()->fetch_assoc()['prev_seconds'] ?? 0);
-$prevStmt->close();
-
-$growthPct = null;
-if ($prevSeconds > 0) {
-    $growthPct = (int) round((($totalSeconds - $prevSeconds) / $prevSeconds) * 100);
+// 2. Most Listened Artists (top 5, split by comma, ignore "Unknown Artist")
+$topArtists = getTopArtists($conn, $userId, $startDate, $endDate, 5);
+$response['most_listened_artists'] = $topArtists;
+if (!empty($topArtists)) {
+    $response['stats']['top_artist'] = $topArtists[0];
 }
 
-$response['stats']['total_minutes'] = $totalMinutes;
-$response['stats']['total_plays'] = $totalPlays;
-$response['stats']['unique_tracks'] = $uniqueTracks;
-$response['stats']['repeat_rate'] = $repeatRate;
-$response['stats']['growth_pct'] = $growthPct;
-$response['stats']['avg_min_per_day'] = round($totalMinutes / $periodDays, 1);
-
-// 2. Chart data (daily for weekly/monthly, monthly for yearly)
-$labels = [];
-$values = [];
-
-if ($range === 'yearly') {
-    $monthBuckets = array_fill(1, 12, 0.0);
-    $chartStmt = $conn->prepare(
-        'SELECT MONTH(ph.played_at) AS bucket, COALESCE(SUM(s.duration), 0) AS secs
-         FROM play_history ph
-         INNER JOIN songs s ON s.id = ph.song_id
-         WHERE ph.user_id = ? AND ph.played_at BETWEEN ? AND ?
-         GROUP BY bucket'
-    );
-    $chartStmt->bind_param('iss', $userId, $startDate, $endDate);
-    $chartStmt->execute();
-    $res = $chartStmt->get_result();
-    while ($row = $res->fetch_assoc()) {
-        $monthBuckets[(int) $row['bucket']] = round(((int) $row['secs']) / 60, 1);
-    }
-    $chartStmt->close();
-
-    $monthNames = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    foreach ($monthBuckets as $m => $mins) {
-        $labels[] = $monthNames[$m];
-        $values[] = $mins;
-    }
-} elseif ($range === 'weekly') {
-    $dayBuckets = [];
-    for ($i = 6; $i >= 0; $i--) {
-        $key = date('Y-m-d', strtotime("-{$i} days"));
-        $dayBuckets[$key] = ['label' => date('D', strtotime($key)), 'mins' => 0.0];
-    }
-    $chartStmt = $conn->prepare(
-        'SELECT DATE(ph.played_at) AS bucket, COALESCE(SUM(s.duration), 0) AS secs
-         FROM play_history ph
-         INNER JOIN songs s ON s.id = ph.song_id
-         WHERE ph.user_id = ? AND ph.played_at BETWEEN ? AND ?
-         GROUP BY bucket'
-    );
-    $chartStmt->bind_param('iss', $userId, $startDate, $endDate);
-    $chartStmt->execute();
-    $res = $chartStmt->get_result();
-    while ($row = $res->fetch_assoc()) {
-        $k = (string) $row['bucket'];
-        if (isset($dayBuckets[$k])) {
-            $dayBuckets[$k]['mins'] = round(((int) $row['secs']) / 60, 1);
-        }
-    }
-    $chartStmt->close();
-
-    foreach ($dayBuckets as $b) {
-        $labels[] = $b['label'];
-        $values[] = $b['mins'];
-    }
-} else {
-    $daysInMonth = (int) date('t');
-    $dayBuckets = array_fill(1, $daysInMonth, 0.0);
-    $chartStmt = $conn->prepare(
-        'SELECT DAY(ph.played_at) AS bucket, COALESCE(SUM(s.duration), 0) AS secs
-         FROM play_history ph
-         INNER JOIN songs s ON s.id = ph.song_id
-         WHERE ph.user_id = ? AND ph.played_at BETWEEN ? AND ?
-         GROUP BY bucket'
-    );
-    $chartStmt->bind_param('iss', $userId, $startDate, $endDate);
-    $chartStmt->execute();
-    $res = $chartStmt->get_result();
-    while ($row = $res->fetch_assoc()) {
-        $dayBuckets[(int) $row['bucket']] = round(((int) $row['secs']) / 60, 1);
-    }
-    $chartStmt->close();
-
-    foreach ($dayBuckets as $d => $mins) {
-        $labels[] = (string) $d;
-        $values[] = $mins;
-    }
-}
-
-$response['chart']['labels'] = $labels;
-$response['chart']['values'] = $values;
-
-// 3. Genres (only if genre column exists in songs table)
-if ($hasGenreCol && $totalPlays > 0) {
-    $gStmt = $conn->prepare(
-        "SELECT COALESCE(NULLIF(TRIM(s.genre), ''), 'Unspecified') AS genre_name,
-                COUNT(ph.id) AS plays
-         FROM play_history ph
-         INNER JOIN songs s ON s.id = ph.song_id
-         WHERE ph.user_id = ? AND ph.played_at BETWEEN ? AND ?
-         GROUP BY genre_name
-         ORDER BY plays DESC
-         LIMIT 5"
-    );
-    $gStmt->bind_param('iss', $userId, $startDate, $endDate);
-    $gStmt->execute();
-    $gRes = $gStmt->get_result();
-    while ($row = $gRes->fetch_assoc()) {
-        $plays = (int) $row['plays'];
-        $response['genres'][] = [
-            'name' => $row['genre_name'],
-            'plays' => $plays,
-            'pct' => (int) round(($plays / $totalPlays) * 100),
-        ];
-    }
-    $gStmt->close();
-}
-
-// Helper to map song row to JSON
-function mapSongRow(array $row): array
-{
-    $dur = (int) ($row['duration'] ?? 0);
-    return [
-        'id' => (int) $row['id'],
-        'title' => $row['title'],
-        'artist' => $row['artist'],
-        'album' => $row['album'] ?? '',
-        'cover_url' => !empty($row['cover_path']) ? encodeMediaUrl($row['cover_path']) : '',
-        'audio_url' => !empty($row['audio_path']) ? encodeMediaUrl($row['audio_path']) : '',
-        'duration' => $dur,
-        'duration_f' => formatDuration($dur),
-        'play_count' => isset($row['play_count']) ? (int) $row['play_count'] : 0,
-        'last_played' => isset($row['last_played_at']) ? timeAgo((string) $row['last_played_at']) : '',
-    ];
-}
-
-// 4. Most Listened Songs (selected period)
+// 3. Most Listened Songs (top 5 by total plays in selected range)
 $mlStmt = $conn->prepare(
     'SELECT s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration,
             COUNT(ph.id) AS play_count, MAX(ph.played_at) AS last_played_at
@@ -317,54 +296,7 @@ while ($row = $mlRes->fetch_assoc()) {
 }
 $mlStmt->close();
 
-if (!empty($response['most_listened'])) {
-    $response['stats']['most_played_song'] = $response['most_listened'][0];
-}
-
-// 5. Most Liked Songs (only if liked_songs or likes table exists)
-if ($hasLikesTable) {
-    $likeStmt = $conn->prepare(
-        "SELECT s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration,
-                COUNT(l.song_id) AS play_count
-         FROM {$likesTableName} l
-         INNER JOIN songs s ON s.id = l.song_id
-         WHERE l.user_id = ?
-         GROUP BY s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration
-         ORDER BY play_count DESC
-         LIMIT 5"
-    );
-    if ($likeStmt) {
-        $likeStmt->bind_param('i', $userId);
-        $likeStmt->execute();
-        $likeRes = $likeStmt->get_result();
-        while ($row = $likeRes->fetch_assoc()) {
-            $response['most_liked'][] = mapSongRow($row);
-        }
-        $likeStmt->close();
-    }
-}
-
-// 6. Most Repeated Songs (played 2+ times in selected period)
-$mrStmt = $conn->prepare(
-    'SELECT s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration,
-            COUNT(ph.id) AS play_count, MAX(ph.played_at) AS last_played_at
-     FROM play_history ph
-     INNER JOIN songs s ON s.id = ph.song_id
-     WHERE ph.user_id = ? AND ph.played_at BETWEEN ? AND ?
-     GROUP BY s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration
-     HAVING play_count >= 2
-     ORDER BY play_count DESC, last_played_at DESC
-     LIMIT 5'
-);
-$mrStmt->bind_param('iss', $userId, $startDate, $endDate);
-$mrStmt->execute();
-$mrRes = $mrStmt->get_result();
-while ($row = $mrRes->fetch_assoc()) {
-    $response['most_repeated'][] = mapSongRow($row);
-}
-$mrStmt->close();
-
-// 7. Recently Played Songs (latest 5 unique tracks in selected period)
+// 4. Recently Played (top 5 unique songs in selected range)
 $rpStmt = $conn->prepare(
     'SELECT s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration,
             COUNT(ph.id) AS play_count, MAX(ph.played_at) AS last_played_at
@@ -383,75 +315,89 @@ while ($row = $rpRes->fetch_assoc()) {
 }
 $rpStmt->close();
 
-// 8. Most Listened Artists (selected period)
-$arStmt = $conn->prepare(
-    'SELECT s.artist,
-            COUNT(ph.id) AS play_count,
-            COALESCE(SUM(s.duration), 0) AS total_seconds
-     FROM play_history ph
-     INNER JOIN songs s ON s.id = ph.song_id
-     WHERE ph.user_id = ? AND ph.played_at BETWEEN ? AND ?
-     GROUP BY s.artist
-     ORDER BY play_count DESC, total_seconds DESC
-     LIMIT 5'
-);
-$arStmt->bind_param('iss', $userId, $startDate, $endDate);
-$arStmt->execute();
-$arRes = $arStmt->get_result();
-while ($row = $arRes->fetch_assoc()) {
-    $response['most_listened_artists'][] = [
-        'artist' => $row['artist'],
-        'play_count' => (int) $row['play_count'],
-        'minutes' => round(((int) $row['total_seconds']) / 60, 1),
-    ];
-}
-$arStmt->close();
-
-// 9. Previous Years' Favourite Songs (#1 song for each year < current year)
-$pyStmt = $conn->prepare(
-    'SELECT YEAR(ph.played_at) AS yr, s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration,
-            COUNT(ph.id) AS play_count
-     FROM play_history ph
-     INNER JOIN songs s ON s.id = ph.song_id
-     WHERE ph.user_id = ? AND YEAR(ph.played_at) < ?
-     GROUP BY yr, s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration
-     ORDER BY yr DESC, play_count DESC'
-);
-$pyStmt->bind_param('ii', $userId, $nowYear);
-$pyStmt->execute();
-$pyRes = $pyStmt->get_result();
-$seenYears = [];
-while ($row = $pyRes->fetch_assoc()) {
-    $yr = (int) $row['yr'];
-    if (isset($seenYears[$yr])) {
-        continue;
-    }
-    $seenYears[$yr] = true;
-    $mapped = mapSongRow($row);
-    $mapped['year'] = $yr;
-    $response['previous_years_favorites'][] = $mapped;
-}
-$pyStmt->close();
-
-// 10. Most Played Songs of the Year (current year)
-$yrStart = $nowYear . '-01-01 00:00:00';
-$yrEnd   = $nowYear . '-12-31 23:59:59';
-$tyStmt = $conn->prepare(
+// 5. Most Repeated (top 5 songs with highest plays in a single day inside selected range)
+$mrStmt = $conn->prepare(
     'SELECT s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration,
-            COUNT(ph.id) AS play_count, MAX(ph.played_at) AS last_played_at
-     FROM play_history ph
-     INNER JOIN songs s ON s.id = ph.song_id
-     WHERE ph.user_id = ? AND ph.played_at BETWEEN ? AND ?
+            MAX(d.day_plays) AS day_peak,
+            MAX(d.last_played_at) AS last_played_at
+     FROM (
+       SELECT song_id, DATE(played_at) AS play_day, COUNT(id) AS day_plays, MAX(played_at) AS last_played_at
+       FROM play_history
+       WHERE user_id = ? AND played_at BETWEEN ? AND ?
+       GROUP BY song_id, DATE(played_at)
+     ) d
+     INNER JOIN songs s ON s.id = d.song_id
      GROUP BY s.id, s.title, s.artist, s.album, s.cover_path, s.audio_path, s.duration
-     ORDER BY play_count DESC, last_played_at DESC
+     ORDER BY day_peak DESC, last_played_at DESC
      LIMIT 5'
 );
-$tyStmt->bind_param('iss', $userId, $yrStart, $yrEnd);
-$tyStmt->execute();
-$tyRes = $tyStmt->get_result();
-while ($row = $tyRes->fetch_assoc()) {
-    $response['top_songs_of_year'][] = mapSongRow($row);
+$mrStmt->bind_param('iss', $userId, $startDate, $endDate);
+$mrStmt->execute();
+$mrRes = $mrStmt->get_result();
+while ($row = $mrRes->fetch_assoc()) {
+    $response['most_repeated'][] = mapSongRow($row);
 }
-$tyStmt->close();
+$mrStmt->close();
 
-echo json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+// Static sections (NOT affected by Week/Month/Year filter)
+if ($includeStatic) {
+    // 6. Monthly Listening Statistics: plays per month for the last 12 months (0 for empty months)
+    $monthBuckets = [];
+    for ($i = 11; $i >= 0; $i--) {
+        $ts = strtotime("first day of -{$i} months");
+        $key = date('Y-m', $ts);
+        $monthBuckets[$key] = [
+            'label' => date('M Y', $ts),
+            'plays' => 0,
+        ];
+    }
+    $firstKey = array_key_first($monthBuckets);
+    $chartStart = $firstKey . '-01 00:00:00';
+    $chartEnd = date('Y-m-t 23:59:59');
+
+    $cStmt = $conn->prepare(
+        "SELECT DATE_FORMAT(played_at, '%Y-%m') AS ym, COUNT(id) AS plays
+         FROM play_history
+         WHERE user_id = ? AND played_at BETWEEN ? AND ?
+         GROUP BY ym"
+    );
+    $cStmt->bind_param('iss', $userId, $chartStart, $chartEnd);
+    $cStmt->execute();
+    $cRes = $cStmt->get_result();
+    while ($row = $cRes->fetch_assoc()) {
+        $ym = (string) $row['ym'];
+        if (isset($monthBuckets[$ym])) {
+            $monthBuckets[$ym]['plays'] = (int) $row['plays'];
+        }
+    }
+    $cStmt->close();
+
+    $labels = [];
+    $values = [];
+    foreach ($monthBuckets as $b) {
+        $labels[] = $b['label'];
+        $values[] = $b['plays'];
+    }
+    $response['chart'] = ['labels' => $labels, 'values' => $values];
+
+    // 7. Available years for dropdowns + default this year & last year lists
+    $years = [$nowYear => $nowYear, ($nowYear - 1) => ($nowYear - 1)];
+    $yrStmt = $conn->prepare('SELECT DISTINCT YEAR(played_at) AS yr FROM play_history WHERE user_id = ? ORDER BY yr DESC');
+    $yrStmt->bind_param('i', $userId);
+    $yrStmt->execute();
+    $yrRes = $yrStmt->get_result();
+    while ($row = $yrRes->fetch_assoc()) {
+        $yr = (int) $row['yr'];
+        if ($yr >= 2000 && $yr <= $nowYear + 1) {
+            $years[$yr] = $yr;
+        }
+    }
+    $yrStmt->close();
+    krsort($years);
+
+    $response['years'] = array_values($years);
+    $response['year_current'] = getYearTopSongs($conn, $userId, $nowYear);
+    $response['year_previous'] = getYearTopSongs($conn, $userId, $nowYear - 1);
+}
+
+sendJson($response);

@@ -359,6 +359,11 @@ require_once __DIR__ . '/includes/header.php';
         </div>
       </div>
 
+      <!-- "Tap to play" pill shown only when browser blocks autoplay after row click -->
+      <button id="np-tap-play-btn" type="button" class="np-tap-play-pill d-none">
+        <i class="bi bi-play-fill"></i><span>Tap to play</span>
+      </button>
+
       <!-- Main transport controls -->
       <div class="np-controls">
         <button id="np-shuffle-btn" type="button" class="np-ctl-btn np-ctl-sm" title="Shuffle" aria-label="Shuffle" aria-pressed="false">
@@ -547,6 +552,7 @@ require_once __DIR__ . '/includes/header.php';
       var volFill = document.getElementById('np-vol-fill');
       var queueBtn = document.getElementById('np-queue-btn');
       var lyricsBtn = document.getElementById('np-lyrics-btn');
+      var tapPlayBtn = document.getElementById('np-tap-play-btn');
 
       var prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       var switchReqId = 0;
@@ -1027,9 +1033,26 @@ require_once __DIR__ . '/includes/header.php';
         });
       });
 
+      // Show "Tap to play" pill if autoplay was blocked after clicking a song row
+      if (tapPlayBtn) {
+        tapPlayBtn.addEventListener('click', function () {
+          var p = getPlayer();
+          if (p && typeof p.toggleSong === 'function') {
+            p.toggleSong(song);
+          }
+          tapPlayBtn.classList.add('d-none');
+        });
+      }
+      window.addEventListener('musicspot:autoplay-blocked', function () {
+        if (tapPlayBtn) tapPlayBtn.classList.remove('d-none');
+      });
+
       // Global player events
       window.addEventListener('musicspot:playback-changed', function (e) {
         var det = e.detail;
+        if (det && !det.paused && tapPlayBtn) {
+          tapPlayBtn.classList.add('d-none');
+        }
         var allow = Boolean(det && det.reason !== 'restore');
         syncPlaybackUI(det, allow);
       });

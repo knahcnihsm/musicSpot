@@ -80,6 +80,7 @@ $moreIsActive = array_key_exists($currentPage, $moreNavItems);
     <script src="assets/js/avatar.js?v=<?php echo (int) @filemtime(__DIR__ . '/../assets/js/avatar.js'); ?>" defer></script>
   </head>
   <body data-user-id="<?php echo (int) $navUserId; ?>">
+    <div class="ms-bg-drift" aria-hidden="true"></div>
     <div class="ms-ambient-top" aria-hidden="true"></div>
     <header class="topbar">
       <input type="checkbox" id="menu-toggle" aria-hidden="true" />
@@ -185,6 +186,7 @@ $moreIsActive = array_key_exists($currentPage, $moreNavItems);
                 <div class="mono muted text-truncate" style="font-size: 11px">@<?php echo htmlspecialchars($navUsername, ENT_QUOTES, 'UTF-8'); ?></div>
               </div>
               <a href="profile.php" role="menuitem"><i class="bi bi-person me-2"></i>Profile &amp; Settings</a>
+              <button type="button" class="tb-dd-item js-snow-toggle" role="menuitem" aria-pressed="true"><i class="bi bi-snow me-2"></i><span class="js-snow-label">Snow: On</span></button>
               <div class="mood-dd-sep"></div>
               <a href="logout.php" role="menuitem" class="c-rose"><i class="bi bi-box-arrow-right me-2"></i>Logout</a>
             </div>
@@ -208,6 +210,7 @@ $moreIsActive = array_key_exists($currentPage, $moreNavItems);
           </div>
         </div>
         <a href="profile.php"<?php echo $currentPage === 'profile.php' ? ' class="active"' : ''; ?>>Profile &amp; Settings (@<?php echo htmlspecialchars($navUsername, ENT_QUOTES, 'UTF-8'); ?>)</a>
+        <button type="button" class="mobile-menu-btn js-snow-toggle" aria-pressed="true"><i class="bi bi-snow me-2"></i><span class="js-snow-label">Snow: On</span></button>
         <a href="logout.php" class="c-rose">Logout</a>
       </nav>
     </header>

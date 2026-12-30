@@ -155,7 +155,16 @@ require_once __DIR__ . '/includes/header.php';
           </div>
           <div class="s-end">
             <span class="d-none d-sm-inline"><?php echo htmlspecialchars($song['duration_f'], ENT_QUOTES, 'UTF-8'); ?></span>
-            <i class="bi bi-play-fill"></i>
+            <button
+              type="button"
+              class="ms-row-play-btn js-mood-play-btn js-row-play-btn"
+              data-song-id="<?php echo $song['id']; ?>"
+              data-index="<?php echo $idx; ?>"
+              data-song-title="<?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+              aria-label="Play <?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+            >
+              <i class="bi bi-play-fill"></i>
+            </button>
           </div>
         </div>
       <?php endforeach; ?>
@@ -176,17 +185,45 @@ require_once __DIR__ . '/includes/header.php';
           window.musicSpotPlayer.playSong(list[startIndex || 0]);
         }
 
-        // Click individual song row to play inside the footer player
+        // Round icon-only Play/Pause button on each mood song row (does not navigate)
+        document.querySelectorAll('.js-mood-play-btn').forEach(function (btn) {
+          btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            var idx = Number(btn.getAttribute('data-index') || 0);
+            var song = moodSongs[idx];
+            if (!song || !window.musicSpotPlayer) return;
+            var cur = window.musicSpotPlayer.getCurrentSong ? window.musicSpotPlayer.getCurrentSong() : null;
+            if (cur && Number(cur.id) === Number(song.id) && typeof window.musicSpotPlayer.togglePlay === 'function') {
+              window.musicSpotPlayer.togglePlay();
+            } else {
+              playQueue(moodSongs, idx);
+            }
+          });
+        });
+
+        // Click song row body to play & open song-details.php (queues instead inside a group room)
         document.querySelectorAll('.js-mood-song-row').forEach(function (row) {
-          function start() {
+          row.style.cursor = 'pointer';
+          function openRow() {
             var idx = Number(row.getAttribute('data-index') || 0);
-            playQueue(moodSongs, idx);
+            var song = moodSongs[idx];
+            if (!song) return;
+            if (window.musicSpotPlayer && typeof window.musicSpotPlayer.openSongFromRow === 'function') {
+              window.musicSpotPlayer.openSongFromRow(song, moodSongs, 'custom');
+            } else {
+              playQueue(moodSongs, idx);
+            }
           }
-          row.addEventListener('click', start);
+          row.addEventListener('click', function (e) {
+            if (e.target.closest('button, a, i[role="button"], .ms-more-btn, #ms-song-menu')) return;
+            openRow();
+          });
           row.addEventListener('keydown', function (e) {
+            if (e.target.closest('button, a')) return;
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              start();
+              openRow();
             }
           });
         });

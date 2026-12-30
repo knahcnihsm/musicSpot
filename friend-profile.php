@@ -328,7 +328,15 @@ require_once __DIR__ . '/includes/header.php';
                       </div>
                       <div class="s-end">
                         <span class="d-none d-sm-inline"><?php echo htmlspecialchars($song['duration_f'], ENT_QUOTES, 'UTF-8'); ?></span>
-                        <i class="bi bi-play-fill"></i>
+                        <button
+                          type="button"
+                          class="ms-row-play-btn js-sidebar-play-btn"
+                          data-song-id="<?php echo $song['id']; ?>"
+                          data-song-title="<?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                          aria-label="Play <?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                        >
+                          <i class="bi bi-play-fill"></i>
+                        </button>
                       </div>
                     </div>
                   <?php endforeach; ?>
@@ -379,7 +387,15 @@ require_once __DIR__ . '/includes/header.php';
               </div>
               <div class="s-end">
                 <span class="d-none d-sm-inline"><?php echo htmlspecialchars($song['duration_f'], ENT_QUOTES, 'UTF-8'); ?></span>
-                <i class="bi bi-play-fill"></i>
+                <button
+                  type="button"
+                  class="ms-row-play-btn js-sidebar-play-btn"
+                  data-song-id="<?php echo $song['id']; ?>"
+                  data-song-title="<?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                  aria-label="Play <?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                >
+                  <i class="bi bi-play-fill"></i>
+                </button>
               </div>
             </div>
           <?php endforeach; ?>
@@ -427,7 +443,15 @@ require_once __DIR__ . '/includes/header.php';
               </div>
               <div class="s-end">
                 <span class="d-none d-sm-inline"><?php echo htmlspecialchars($song['duration_f'], ENT_QUOTES, 'UTF-8'); ?></span>
-                <i class="bi bi-play-fill"></i>
+                <button
+                  type="button"
+                  class="ms-row-play-btn js-sidebar-play-btn"
+                  data-song-id="<?php echo $song['id']; ?>"
+                  data-song-title="<?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                  aria-label="Play <?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                >
+                  <i class="bi bi-play-fill"></i>
+                </button>
               </div>
             </div>
           <?php endforeach; ?>

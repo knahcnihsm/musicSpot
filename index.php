@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/artist-image.php';
 
 // Encode each folder/file name safely for spaces, Tamil text, and special characters
 function encodeMediaUrl(string $path): string
@@ -207,28 +208,50 @@ if ($recRes) {
     }
 }
 
-// Fetch Recommended Artists (up to 15 unique random artists on each refresh)
+// Fetch Recommended Artists (split by comma, merge aliases, ignore Unknown Artist, pick 5 random)
 $recommendedArtists = [];
 $artistRes = $conn->query(
-    "SELECT artist,
-            COUNT(*) AS song_count,
-            MAX(NULLIF(cover_path, '')) AS cover_path
+    "SELECT artist, cover_path
      FROM songs
-     WHERE artist IS NOT NULL AND TRIM(artist) <> ''
-     GROUP BY artist
-     ORDER BY RAND()
-     LIMIT 15"
+     WHERE artist IS NOT NULL AND TRIM(artist) <> ''"
 );
 if ($artistRes) {
+    $catalog = [];
     while ($row = $artistRes->fetch_assoc()) {
-        $recommendedArtists[] = [
-            'artist'     => $row['artist'],
-            'song_count' => (int) $row['song_count'],
-            'cover_url'  => !empty($row['cover_path']) ? encodeMediaUrl($row['cover_path']) : '',
-        ];
+        $fallbackCover = !empty($row['cover_path']) ? encodeMediaUrl((string) $row['cover_path']) : '';
+        $seenInSong = [];
+        foreach (explode(',', (string) $row['artist']) as $part) {
+            $rawName = trim($part);
+            if ($rawName === '' || strcasecmp($rawName, 'Unknown Artist') === 0) {
+                continue;
+            }
+            $canon = getCanonicalArtistName($rawName);
+            $key = getCanonicalArtistKey($canon);
+            if ($key === '' || isset($seenInSong[$key])) {
+                continue;
+            }
+            $seenInSong[$key] = true;
+            if (!isset($catalog[$key])) {
+                $catalog[$key] = [
+                    'artist'     => $canon,
+                    'song_count' => 0,
+                    'cover_url'  => '',
+                ];
+            }
+            $catalog[$key]['song_count']++;
+            if ($catalog[$key]['cover_url'] === '' && $fallbackCover !== '') {
+                $catalog[$key]['cover_url'] = $fallbackCover;
+            }
+        }
+    }
+    $allArtists = array_values($catalog);
+    shuffle($allArtists);
+    foreach (array_slice($allArtists, 0, 5) as $item) {
+        $item['image_url'] = getArtistImage($item['artist'], $item['cover_url']);
+        $recommendedArtists[] = $item;
     }
 }
-$artistInline = array_slice($recommendedArtists, 0, 5);
+$artistInline = $recommendedArtists;
 
 $recentInline = array_slice($recentSongs, 0, 5);
 $topInline = array_slice($topSongs, 0, 5);
@@ -255,9 +278,9 @@ require_once __DIR__ . '/includes/header.php';
     </div>
   </div>
 
-  <div class="row g-4 g-xl-5 sec">
+  <div class="row g-4 g-xl-5 sec dash-grid">
     <!-- Left column: Search bar + Existing paginated All Songs list -->
-    <div class="col-12 col-lg-8">
+    <div class="col-12 col-lg-8 dash-main">
       <div class="field mb-3">
         <i class="bi bi-search" aria-hidden="true"></i>
         <input
@@ -313,11 +336,13 @@ require_once __DIR__ . '/includes/header.php';
                 <span class="d-none d-sm-inline"><?php echo $song['duration_f']; ?></span>
                 <button
                   type="button"
-                  class="btn-p btn-sm2 js-play-song"
+                  class="ms-row-play-btn js-play-song"
+                  data-song-id="<?php echo $song['id']; ?>"
                   data-song-index="<?php echo $index; ?>"
+                  data-song-title="<?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
                   aria-label="Play <?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
                 >
-                  <i class="bi bi-play-fill"></i><span class="d-none d-sm-inline">Play</span>
+                  <i class="bi bi-play-fill"></i>
                 </button>
               </div>
             </div>
@@ -364,7 +389,7 @@ require_once __DIR__ . '/includes/header.php';
     </div>
 
     <!-- Right column: Recently Played Songs & Most Listened Songs -->
-    <aside class="col-12 col-lg-4 d-flex flex-column gap-4">
+    <aside class="col-12 col-lg-4 dash-sidebar d-flex flex-column gap-5">
       <?php if (!$hasPlayHistory): ?>
         <div class="alert alert-warning py-2 px-3 small mb-0" role="alert">
           The <code>play_history</code> table is missing. Import
@@ -372,54 +397,9 @@ require_once __DIR__ . '/includes/header.php';
         </div>
       <?php endif; ?>
       <!-- 1. Recently Played Songs -->
-      <section class="card-ms p-3 p-md-4" aria-labelledby="recent-songs-heading">
-        <div class="d-flex justify-content-between align-items-center mb-3 position-relative">
-          <h2 id="recent-songs-heading" class="mb-0" style="font-size: 18px">Recently Played Songs</h2>
-          <button
-            type="button"
-            class="btn-s btn-sm2 js-overflow-toggle"
-            aria-expanded="false"
-            aria-controls="recent-overflow"
-            aria-label="Show all recently played songs"
-          >
-            <i class="bi bi-three-dots-vertical"></i>
-          </button>
-          <div id="recent-overflow" class="overflow-panel d-none" role="menu" aria-label="Recently played songs menu">
-            <div class="d-flex justify-content-between align-items-center px-2 pb-2 mb-2 border-bottom" style="border-color: var(--line) !important">
-              <span class="lbl muted">Recently Played</span>
-              <span class="mono muted"><?php echo count($recentSongs); ?> tracks</span>
-            </div>
-            <?php if (empty($recentSongs)): ?>
-              <p class="muted small px-2 py-3 mb-0 text-center">Play a song to see your recently played tracks here.</p>
-            <?php else: ?>
-              <?php foreach ($recentSongs as $song): ?>
-                <div
-                  class="srow js-sidebar-play js-song-row mb-1"
-                  data-song-id="<?php echo $song['id']; ?>"
-                  role="menuitem"
-                  tabindex="0"
-                >
-                  <div class="s-main gap-2">
-                    <?php if ($song['cover_url'] !== ''): ?>
-                      <span
-                        class="cv cv40"
-                        style="background-image: url('<?php echo htmlspecialchars($song['cover_url'], ENT_QUOTES, 'UTF-8'); ?>'); background-size: cover; background-position: center;"
-                      ></span>
-                    <?php else: ?>
-                      <span class="cv cv40 b"></span>
-                    <?php endif; ?>
-                    <div class="s-txt">
-                      <div class="s-title" style="font-size: 14px; line-height: 18px"><?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?></div>
-                      <div class="s-sub"><?php echo htmlspecialchars($song['artist'], ENT_QUOTES, 'UTF-8'); ?><?php echo $song['last_played'] !== '' ? ' &bull; ' . htmlspecialchars($song['last_played'], ENT_QUOTES, 'UTF-8') : ''; ?></div>
-                    </div>
-                  </div>
-                  <div class="s-end">
-                    <span><?php echo $song['duration_f']; ?></span>
-                  </div>
-                </div>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          </div>
+      <section class="dash-sidebar-section" aria-labelledby="recent-songs-heading">
+        <div class="mb-3">
+          <h2 id="recent-songs-heading" class="dash-sec-pill">Recently Played Songs</h2>
         </div>
 
         <?php if (empty($recentInline)): ?>
@@ -448,7 +428,15 @@ require_once __DIR__ . '/includes/header.php';
                 </div>
               </div>
               <div class="s-end">
-                <span><?php echo $song['duration_f']; ?></span>
+                <button
+                  type="button"
+                  class="ms-row-play-btn js-sidebar-play-btn"
+                  data-song-id="<?php echo $song['id']; ?>"
+                  data-song-title="<?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                  aria-label="Play <?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                >
+                  <i class="bi bi-play-fill"></i>
+                </button>
               </div>
             </div>
           <?php endforeach; ?>
@@ -456,55 +444,9 @@ require_once __DIR__ . '/includes/header.php';
       </section>
 
       <!-- 2. Most Listened Songs -->
-      <section class="card-ms p-3 p-md-4" aria-labelledby="top-songs-heading">
-        <div class="d-flex justify-content-between align-items-center mb-3 position-relative">
-          <h2 id="top-songs-heading" class="mb-0" style="font-size: 18px">Most Listened Songs</h2>
-          <button
-            type="button"
-            class="btn-s btn-sm2 js-overflow-toggle"
-            aria-expanded="false"
-            aria-controls="top-overflow"
-            aria-label="Show all most listened songs"
-          >
-            <i class="bi bi-three-dots-vertical"></i>
-          </button>
-          <div id="top-overflow" class="overflow-panel d-none" role="menu" aria-label="Most listened songs menu">
-            <div class="d-flex justify-content-between align-items-center px-2 pb-2 mb-2 border-bottom" style="border-color: var(--line) !important">
-              <span class="lbl muted">Most Listened</span>
-              <span class="mono muted"><?php echo count($topSongs); ?> tracks</span>
-            </div>
-            <?php if (empty($topSongs)): ?>
-              <p class="muted small px-2 py-3 mb-0 text-center">No listening history yet. Start playing songs!</p>
-            <?php else: ?>
-              <?php foreach ($topSongs as $idx => $song): ?>
-                <div
-                  class="srow js-sidebar-play js-song-row mb-1"
-                  data-song-id="<?php echo $song['id']; ?>"
-                  role="menuitem"
-                  tabindex="0"
-                >
-                  <div class="s-main gap-2">
-                    <span class="s-idx"><?php echo $idx + 1; ?></span>
-                    <?php if ($song['cover_url'] !== ''): ?>
-                      <span
-                        class="cv cv40"
-                        style="background-image: url('<?php echo htmlspecialchars($song['cover_url'], ENT_QUOTES, 'UTF-8'); ?>'); background-size: cover; background-position: center;"
-                      ></span>
-                    <?php else: ?>
-                      <span class="cv cv40 c"></span>
-                    <?php endif; ?>
-                    <div class="s-txt">
-                      <div class="s-title" style="font-size: 14px; line-height: 18px"><?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?></div>
-                      <div class="s-sub"><?php echo htmlspecialchars($song['artist'], ENT_QUOTES, 'UTF-8'); ?></div>
-                    </div>
-                  </div>
-                  <div class="s-end">
-                    <span class="c-sage"><?php echo $song['play_count']; ?> <?php echo $song['play_count'] === 1 ? 'play' : 'plays'; ?></span>
-                  </div>
-                </div>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          </div>
+      <section class="dash-sidebar-section" aria-labelledby="top-songs-heading">
+        <div class="mb-3">
+          <h2 id="top-songs-heading" class="dash-sec-pill">Most Listened Songs</h2>
         </div>
 
         <?php if (empty($topInline)): ?>
@@ -531,10 +473,19 @@ require_once __DIR__ . '/includes/header.php';
                 <div class="s-txt">
                   <div class="s-title" style="font-size: 14px; line-height: 18px"><?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?></div>
                   <div class="s-sub"><?php echo htmlspecialchars($song['artist'], ENT_QUOTES, 'UTF-8'); ?></div>
+                  <div class="s-sub c-sage"><?php echo $song['play_count']; ?> <?php echo $song['play_count'] === 1 ? 'play' : 'plays'; ?></div>
                 </div>
               </div>
               <div class="s-end">
-                <span class="c-sage"><?php echo $song['play_count']; ?> <?php echo $song['play_count'] === 1 ? 'play' : 'plays'; ?></span>
+                <button
+                  type="button"
+                  class="ms-row-play-btn js-sidebar-play-btn"
+                  data-song-id="<?php echo $song['id']; ?>"
+                  data-song-title="<?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                  aria-label="Play <?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
+                >
+                  <i class="bi bi-play-fill"></i>
+                </button>
               </div>
             </div>
           <?php endforeach; ?>
@@ -542,10 +493,12 @@ require_once __DIR__ . '/includes/header.php';
       </section>
 
       <!-- 3. Recommended Playlist (random songs on each refresh) -->
-      <section class="card-ms p-3 p-md-4" aria-labelledby="recommended-songs-heading">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <h2 id="recommended-songs-heading" class="mb-0" style="font-size: 18px">Recommended Playlist</h2>
-          <span class="mono muted">Random</span>
+      <section class="dash-sidebar-section" aria-labelledby="recommended-songs-heading">
+        <div class="mb-3">
+          <h2 id="recommended-songs-heading" class="dash-sec-pill">
+            <span>Recommended Playlist</span>
+            <span class="mono muted fw-medium" style="font-size: 11px">Random</span>
+          </h2>
         </div>
 
         <?php if (empty($recommendedSongs)): ?>
@@ -573,8 +526,9 @@ require_once __DIR__ . '/includes/header.php';
               <div class="s-end">
                 <button
                   type="button"
-                  class="btn-p btn-sm2 js-sidebar-play-btn"
+                  class="ms-row-play-btn js-sidebar-play-btn"
                   data-song-id="<?php echo $song['id']; ?>"
+                  data-song-title="<?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
                   aria-label="Play <?php echo htmlspecialchars($song['title'], ENT_QUOTES, 'UTF-8'); ?>"
                 >
                   <i class="bi bi-play-fill"></i>
@@ -586,54 +540,9 @@ require_once __DIR__ . '/includes/header.php';
       </section>
 
       <!-- 4. Recommended Artists (random unique artists on each refresh) -->
-      <section class="card-ms p-3 p-md-4" aria-labelledby="recommended-artists-heading">
-        <div class="d-flex justify-content-between align-items-center mb-3 position-relative">
-          <h2 id="recommended-artists-heading" class="mb-0" style="font-size: 18px">Recommended Artists</h2>
-          <button
-            type="button"
-            class="btn-s btn-sm2 js-overflow-toggle"
-            aria-expanded="false"
-            aria-controls="artists-overflow"
-            aria-label="Show more recommended artists"
-          >
-            <i class="bi bi-three-dots-vertical"></i>
-          </button>
-          <div id="artists-overflow" class="overflow-panel d-none" role="menu" aria-label="Recommended artists menu">
-            <div class="d-flex justify-content-between align-items-center px-2 pb-2 mb-2 border-bottom" style="border-color: var(--line) !important">
-              <span class="lbl muted">Recommended Artists</span>
-              <span class="mono muted"><?php echo count($recommendedArtists); ?> artists</span>
-            </div>
-            <?php if (empty($recommendedArtists)): ?>
-              <p class="muted small px-2 py-3 mb-0 text-center">No artists available yet.</p>
-            <?php else: ?>
-              <?php foreach ($recommendedArtists as $artistItem): ?>
-                <div
-                  class="srow js-artist-item js-sidebar-play mb-1"
-                  data-artist="<?php echo htmlspecialchars($artistItem['artist'], ENT_QUOTES, 'UTF-8'); ?>"
-                  role="menuitem"
-                  tabindex="0"
-                >
-                  <div class="s-main gap-2">
-                    <?php if ($artistItem['cover_url'] !== ''): ?>
-                      <span
-                        class="cv cv40 round"
-                        style="background-image: url('<?php echo htmlspecialchars($artistItem['cover_url'], ENT_QUOTES, 'UTF-8'); ?>'); background-size: cover; background-position: center;"
-                      ></span>
-                    <?php else: ?>
-                      <span class="cv cv40 round c"></span>
-                    <?php endif; ?>
-                    <div class="s-txt">
-                      <div class="s-title" style="font-size: 14px; line-height: 18px"><?php echo htmlspecialchars($artistItem['artist'], ENT_QUOTES, 'UTF-8'); ?></div>
-                      <div class="s-sub"><?php echo $artistItem['song_count']; ?> <?php echo $artistItem['song_count'] === 1 ? 'song' : 'songs'; ?></div>
-                    </div>
-                  </div>
-                  <div class="s-end">
-                    <i class="bi bi-chevron-right muted"></i>
-                  </div>
-                </div>
-              <?php endforeach; ?>
-            <?php endif; ?>
-          </div>
+      <section class="dash-sidebar-section" aria-labelledby="recommended-artists-heading">
+        <div class="mb-3">
+          <h2 id="recommended-artists-heading" class="dash-sec-pill">Recommended Artists</h2>
         </div>
 
         <?php if (empty($artistInline)): ?>
@@ -648,14 +557,18 @@ require_once __DIR__ . '/includes/header.php';
               aria-label="View songs by <?php echo htmlspecialchars($artistItem['artist'], ENT_QUOTES, 'UTF-8'); ?>"
             >
               <div class="s-main gap-2">
-                <?php if ($artistItem['cover_url'] !== ''): ?>
-                  <span
-                    class="cv cv40 round"
-                    style="background-image: url('<?php echo htmlspecialchars($artistItem['cover_url'], ENT_QUOTES, 'UTF-8'); ?>'); background-size: cover; background-position: center;"
-                  ></span>
-                <?php else: ?>
-                  <span class="cv cv40 round c"></span>
-                <?php endif; ?>
+                <span class="ms-artist-thumb-40">
+                  <?php if ($artistItem['image_url'] !== ''): ?>
+                    <img
+                      src="<?php echo htmlspecialchars($artistItem['image_url'], ENT_QUOTES, 'UTF-8'); ?>"
+                      alt="<?php echo htmlspecialchars($artistItem['artist'], ENT_QUOTES, 'UTF-8'); ?>"
+                      class="ms-artist-img"
+                      loading="lazy"
+                    />
+                  <?php else: ?>
+                    <?php echo htmlspecialchars(getArtistInitials((string) $artistItem['artist']), ENT_QUOTES, 'UTF-8'); ?>
+                  <?php endif; ?>
+                </span>
                 <div class="s-txt">
                   <div class="s-title" style="font-size: 14px; line-height: 18px"><?php echo htmlspecialchars($artistItem['artist'], ENT_QUOTES, 'UTF-8'); ?></div>
                   <div class="s-sub"><?php echo $artistItem['song_count']; ?> <?php echo $artistItem['song_count'] === 1 ? 'song' : 'songs'; ?></div>

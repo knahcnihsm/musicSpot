@@ -38,7 +38,7 @@ html {
   scroll-padding-top: 96px;
 }
 body {
-  background: var(--bg);
+  background: transparent;
   color: var(--tx);
   font:
     400 14px/20px var(--body);
@@ -1942,67 +1942,100 @@ body.ms-modal-open {
   }
 }
 
-/* ---------- Music Analytics Dashboard Layout ---------- */
+/* ---------- Music Analytics Page (Borderless Content + Glass Capsule Headings) ---------- */
 .analytics-page {
   overflow-x: clip;
 }
 .analytics-page .page-head {
   border-bottom: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
 }
-.analytics-page .seg a:not(.on) {
+.an-filter-seg {
+  display: inline-flex;
+  gap: 6px;
+}
+.an-filter-seg a {
+  padding: 7px 16px;
+  border-radius: 999px;
+  font: 600 13px/18px var(--body);
+  color: var(--mut);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.an-filter-seg a:not(.on):hover,
+.an-filter-seg a:not(.on):focus-visible {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--tx);
+  border-color: rgba(255, 255, 255, 0.14);
+  outline: none;
+}
+.an-filter-seg a.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #121417;
+}
+.an-section {
+  margin-bottom: 42px;
   background: transparent;
   border: 0;
   box-shadow: none;
-}
-.analytics-page .seg a:not(.on):hover,
-.analytics-page .seg a:not(.on):focus-visible {
-  background: transparent;
-  border: 0;
-  outline: none;
-  color: var(--sage);
-}
-.analytics-page .tag {
-  border: 0;
-  background: transparent;
-  padding-left: 0;
-  padding-right: 0;
-}
-.an-section {
-  margin-bottom: 24px;
+  padding: 0;
 }
 
-/* 1. Statistics Cards (4 equal on desktop, 2 on tablet, 1 on mobile) */
+/* Full-width glass capsule heading */
+.an-sec-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 18px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  font: 600 16px/22px var(--head);
+  color: var(--tx);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .an-sec-pill {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+}
+.an-pill-meta {
+  font-size: 11px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+/* Four stats: NO box, large number + small muted label */
 .an-stats-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
+  gap: 24px;
 }
 .an-stat-card {
   background: transparent;
   border: 0;
   box-shadow: none;
-  border-radius: 12px;
-  padding: 18px 20px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 4px 0;
   min-width: 0;
-  height: 100%;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 6px;
-}
-.an-stat-card .k {
-  font: 600 12px/16px "Inter", sans-serif;
-  letter-spacing: 0.4px;
-  text-transform: uppercase;
-  color: var(--mut);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  gap: 4px;
 }
 .an-stat-card .v {
-  font: 700 26px/34px var(--head);
-  letter-spacing: -0.25px;
-  min-height: 34px;
+  font: 700 34px/40px var(--head);
+  color: var(--tx);
+  letter-spacing: -0.025em;
+  min-height: 40px;
   display: flex;
   align-items: center;
   min-width: 0;
@@ -2010,282 +2043,522 @@ body.ms-modal-open {
 .an-stat-card .an-stat-song-title {
   display: block;
   width: 100%;
-  font-size: 20px;
-  line-height: 34px;
+  font-size: 24px;
+  line-height: 40px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.an-stat-card .n {
-  font: 400 12px/16px "Inter", sans-serif;
+.an-stat-card .k {
+  font: 500 13px/18px var(--body);
   color: var(--mut);
-  min-height: 16px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.an-approx {
+  font-size: 12px;
+  color: var(--mut2);
 }
 
-/* Reusable Dashboard Grids (no negative margins) */
+/* Borderless column grids */
 .an-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
-  align-items: stretch;
+  gap: 32px;
+  align-items: start;
 }
 .an-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-  align-items: stretch;
+  gap: 28px;
+  align-items: start;
 }
-.an-grid-1-2 {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 20px;
-  align-items: stretch;
-}
-
-/* Shared Panel Surface & Aligned Headings */
-.an-panel {
+.an-col {
   background: transparent;
   border: 0;
   box-shadow: none;
-  border-radius: 12px;
-  padding: 20px;
+  padding: 0;
   min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-.an-panel-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-.an-panel-head-sub {
-  min-height: 44px;
-}
-.an-panel-head-inline {
-  align-items: center;
-  min-height: 28px;
-}
-.an-panel-title-wrap {
-  min-width: 0;
-  flex: 1;
-}
-.an-panel-head h2 {
-  font-size: 18px;
-  line-height: 24px;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.an-panel-sub {
-  font: 400 12px/16px "Inter", sans-serif;
-  color: var(--mut);
-  margin-top: 4px;
-}
-.an-panel-meta {
-  flex: none;
-  white-space: nowrap;
-}
-.an-panel-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
 }
 
-/* Chart Container */
+/* Full-width 12-month plays chart (no box) */
 .an-chart-wrap {
   position: relative;
-  height: 240px;
+  height: 260px;
   width: 100%;
   min-width: 0;
-  flex: 1;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 4px 0;
 }
 
-/* Genres List */
-.an-genres-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  justify-content: flex-start;
-}
-.an-genres-list .genre {
-  margin-bottom: 0;
-}
-.an-genres-list .genre .row1 {
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 6px;
-  font-size: 13px;
-  line-height: 18px;
-}
-.an-genres-list .genre .row1 span {
-  min-width: 0;
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.an-genres-list .genre .row1 b {
-  flex: none;
-  min-width: 38px;
-  text-align: right;
-}
-
-/* Aligned Song Lists */
+/* Song rows (plain neutral hover, NO sage fill, NO capsule, borderless 3-dot button) */
 .an-song-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.an-song-list .srow {
-  min-height: 58px;
-  padding: 7px 10px;
+.an-song-row {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  margin-bottom: 0;
+  padding: 8px 10px;
   border-radius: 10px;
-}
-.an-song-list .srow.active {
   background: transparent;
+  border: 0;
+  cursor: pointer;
+  min-width: 0;
+  transition: background 0.16s ease;
 }
-.an-song-list .s-main {
-  gap: 12px;
+.an-song-row:hover,
+.an-song-row:focus-visible {
+  background: rgba(255, 255, 255, 0.07);
+  outline: none;
+}
+.an-song-row .s-idx {
+  width: 18px;
+  flex: none;
+  text-align: center;
+  font: 500 12px/16px var(--mono);
+  color: var(--mut);
+}
+.an-song-row .cv44 {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+}
+.an-song-txt {
   min-width: 0;
   flex: 1;
 }
-.an-song-list .s-idx {
-  width: 20px;
+.an-song-row .s-title {
+  font: 600 14px/20px var(--body);
+  color: var(--tx);
+}
+.an-song-row .s-sub {
+  font: 400 12px/16px var(--body);
+  color: var(--mut);
+}
+.an-song-end {
   flex: none;
-}
-.an-song-list .cv44 {
-  flex: none;
-}
-.an-song-list .s-txt {
-  min-width: 0;
-  flex: 1;
-}
-.an-song-list .s-title {
-  font-size: 14px;
-  line-height: 20px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.an-song-list .s-sub {
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.an-song-list .s-end {
-  flex: none;
-  min-width: 40px;
-  justify-content: flex-end;
-  font-size: 12px;
+  display: flex;
+  align-items: center;
 }
 
-/* Aligned Artists List */
-.an-artists-list {
+/* 5 Most Listened Artists in one horizontal row (no box) */
+.an-artists-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.an-artist-item {
   display: flex;
   flex-direction: column;
-}
-.an-artists-list .line-row {
-  min-height: 50px;
-  padding: 10px 4px;
-  gap: 12px;
-  border-bottom: 0;
-}
-.an-artists-list .line-row .s-title {
-  font-size: 14px;
-  line-height: 20px;
+  align-items: center;
+  text-align: center;
+  padding: 12px 8px;
+  border-radius: 12px;
   min-width: 0;
-  flex: 1;
+  background: transparent;
+  transition: background 0.16s ease;
 }
-.an-artists-list .line-row .mono {
-  flex: none;
-  white-space: nowrap;
+.an-artist-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.an-artist-cover {
+  width: 100px;
+  height: 100px;
+  border-radius: 999px;
+  background-color: var(--s2);
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 28px/1 var(--head);
+  color: var(--tx);
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+.an-artist-name {
+  width: 100%;
+  font: 600 14px/20px var(--body);
+  color: var(--tx);
+}
+.an-artist-plays {
+  font-size: 12px;
+  margin-top: 2px;
 }
 
-/* Tablet breakpoint (576px - 991px) */
+/* Responsive breakpoints: 1366px / 1920px / tablet / 380px */
+@media (max-width: 1199.98px) {
+  .an-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .an-grid-3 > .an-col:last-child {
+    grid-column: 1 / -1;
+  }
+  .an-artists-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @media (max-width: 991.98px) {
   .an-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: 20px;
   }
   .an-grid-2,
-  .an-grid-1-2 {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-  }
   .an-grid-3 {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
   }
-  .an-grid-3 > .an-panel:last-child {
-    grid-column: 1 / -1;
-  }
-  .an-panel-head-sub {
-    min-height: auto;
+  .an-grid-3 > .an-col:last-child {
+    grid-column: auto;
   }
   .an-chart-wrap {
     height: 220px;
   }
 }
-
-/* Mobile breakpoint (< 768px) */
-@media (max-width: 767.98px) {
-  .an-grid-3 {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .an-grid-3 > .an-panel:last-child {
-    grid-column: auto;
-  }
-  .an-panel {
-    padding: 16px;
-  }
-  .an-panel-head {
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-}
-
-/* Narrow mobile (< 576px) */
 @media (max-width: 575.98px) {
   .an-section {
-    margin-bottom: 16px;
+    margin-bottom: 32px;
   }
   .an-stats-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
-  .an-stat-card {
-    padding: 14px 16px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
   }
   .an-stat-card .v {
-    font-size: 24px;
-    line-height: 30px;
-    min-height: 30px;
+    font-size: 26px;
+    line-height: 32px;
+    min-height: 32px;
   }
   .an-stat-card .an-stat-song-title {
     font-size: 18px;
-    line-height: 30px;
+    line-height: 32px;
   }
   .an-chart-wrap {
     height: 200px;
   }
-  .an-song-list .srow {
-    padding: 6px 6px;
+  .an-artists-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .an-artist-cover {
+    width: 78px;
+    height: 78px;
+    font-size: 22px;
+  }
+  .an-song-row {
+    padding: 7px 6px;
     gap: 10px;
   }
-  .an-song-list .s-main {
-    gap: 10px;
+}
+
+/* ---------- My Music Page Redesign (No Card Boxes, Glass Capsule Tabs) ---------- */
+.mm-head {
+  border-bottom: 0;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.mm-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.mm-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  color: var(--mut);
+  font: 600 13px/18px var(--body);
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mm-tab {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+}
+.mm-tab:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--tx);
+}
+.mm-tab.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #121417;
+}
+.mm-tab-count {
+  font-size: 11px;
+  opacity: 0.78;
+}
+.mm-section {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+/* Playlist grid item (no box, neutral hover) */
+.mm-pl-item {
+  padding: 10px;
+  border-radius: 14px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: background 0.16s ease;
+}
+.mm-pl-item:hover,
+.mm-pl-item:focus-visible {
+  background: rgba(255, 255, 255, 0.07);
+  outline: none;
+}
+.mm-collage-placeholder {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  background: var(--s2);
+}
+
+/* Detail header (borderless) */
+.mm-detail-head {
+  padding: 4px 0 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Numbered song rows (no box, plain neutral hover) */
+.mm-song-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mm-song-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: transparent;
+  border: 0;
+  min-width: 0;
+  transition: background 0.16s ease;
+}
+.mm-song-row:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.mm-song-row.active {
+  background: rgba(169, 192, 176, 0.14);
+}
+.mm-song-row .s-idx {
+  width: 20px;
+  flex: none;
+  text-align: center;
+  font: 500 12px/16px var(--mono);
+  color: var(--mut);
+}
+.mm-song-txt {
+  min-width: 0;
+  flex: 1;
+}
+.mm-song-row .s-title {
+  font: 600 14px/20px var(--body);
+  color: var(--tx);
+}
+.mm-song-row .s-sub {
+  font: 400 12px/16px var(--body);
+  color: var(--mut);
+}
+.mm-song-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.mm-icon-action {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mut);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+.mm-icon-action:hover {
+  color: var(--tx);
+}
+
+/* Followed Artists grid (round covers, no card boxes) */
+.mm-artists-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px;
+}
+.mm-artist-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 12px 8px;
+  border-radius: 14px;
+  background: transparent;
+  min-width: 0;
+  transition: background 0.16s ease;
+}
+.mm-artist-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.mm-artist-click {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  cursor: pointer;
+}
+.mm-artist-cover {
+  width: 112px;
+  height: 112px;
+  border-radius: 999px;
+  background-color: var(--s2);
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 32px/1 var(--head);
+  color: var(--tx);
+  margin-bottom: 10px;
+}
+.mm-artist-detail-cover {
+  width: 116px;
+  height: 116px;
+  border-radius: 999px;
+  background-color: var(--s2);
+  background-size: cover;
+  background-position: center;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 700 34px/1 var(--head);
+  color: var(--tx);
+  flex-shrink: 0;
+}
+.mm-artist-mini-cover {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background-color: var(--s2);
+  background-size: cover;
+  background-position: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 16px/1 var(--head);
+  color: var(--tx);
+  overflow: hidden;
+}
+
+/* Shared round artist photos (object-fit: cover, lazy-loaded <img>) */
+.ms-artist-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+  display: block;
+}
+.ms-artist-thumb-32 {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--s2);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  font: 600 13px/1 var(--head);
+  color: var(--tx);
+}
+.ms-artist-thumb-40 {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--s2);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  font: 600 16px/1 var(--head);
+  color: var(--tx);
+}
+.an-artist-cover,
+.mm-artist-cover,
+.mm-artist-detail-cover {
+  overflow: hidden;
+}
+
+@media (max-width: 1199.98px) {
+  .mm-artists-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 991.98px) {
+  .mm-artists-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 575.98px) {
+  .mm-tabs {
+    gap: 6px;
+  }
+  .mm-tab {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+  .mm-song-row {
+    padding: 7px 6px;
+    gap: 8px;
+  }
+  .mm-song-end {
+    gap: 4px;
+  }
+  .mm-artists-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .mm-artist-cover {
+    width: 92px;
+    height: 92px;
+    font-size: 26px;
+  }
+  .mm-artist-detail-cover {
+    width: 84px;
+    height: 84px;
+    font-size: 26px;
   }
 }
 
@@ -2657,13 +2930,22 @@ button.bell:focus-visible {
   width: 30px;
   height: 30px;
   padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   color: var(--mut);
+  cursor: pointer;
+  transition: color 0.15s ease;
 }
-.ms-more-btn:hover {
-  color: var(--tx);
+.ms-more-btn:hover,
+.ms-more-btn:focus-visible {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #FFFFFF;
 }
 .ms-song-menu {
   position: fixed;
@@ -3122,19 +3404,42 @@ h3,
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   margin-bottom: 6px;
 }
-.tb-dd-menu a {
+.tb-dd-menu a,
+.tb-dd-item {
   display: flex;
   align-items: center;
+  width: 100%;
   padding: 8px 12px;
   border-radius: 10px;
+  border: 0;
+  background: transparent;
   font: 500 13px/18px var(--body);
   color: var(--tx);
+  text-align: left;
   white-space: nowrap;
+  cursor: pointer;
 }
 .tb-dd-menu a:hover,
-.tb-dd-menu a.active {
+.tb-dd-menu a.active,
+.tb-dd-item:hover {
   background: rgba(255, 255, 255, 0.08);
   color: #FFFFFF;
+}
+.tb-dd-item:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.mobile-menu-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--tx);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 .tb-dd-menu a.c-rose {
   color: var(--red);
@@ -3488,6 +3793,80 @@ aside .cv40 {
   height: 44px;
   border-radius: 8px;
 }
+
+/* Dashboard Right Sidebar: open layout, wider on desktop, glass heading capsules */
+@media (min-width: 992px) {
+  .dash-grid > .dash-main {
+    flex: 0 0 60%;
+    max-width: 60%;
+  }
+  .dash-grid > .dash-sidebar {
+    flex: 0 0 40%;
+    max-width: 40%;
+  }
+}
+@media (min-width: 1300px) {
+  .dash-grid > .dash-main {
+    flex: 0 0 62%;
+    max-width: 62%;
+  }
+  .dash-grid > .dash-sidebar {
+    flex: 0 0 38%;
+    max-width: 38%;
+  }
+}
+.dash-sidebar-section {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.dash-sec-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--tx);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dash-sec-pill {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+}
+.dash-sidebar .srow {
+  padding: 8px 10px;
+  gap: 10px;
+  border-radius: 10px;
+}
+.dash-sidebar .srow:hover {
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+.dash-sidebar .srow.active,
+.dash-sidebar .srow.active:hover,
+.dash-sidebar .srow.is-row-playing,
+.dash-sidebar .srow.is-row-playing:hover {
+  border-radius: 10px;
+  background: rgba(169, 192, 176, 0.14);
+  border-color: rgba(169, 192, 176, 0.24);
+}
+.dash-sidebar .s-idx {
+  width: 18px;
+  flex: none;
+}
+.dash-sidebar .s-end {
+  gap: 6px;
+}
 .srow {
   padding: 8px 12px;
   border-radius: 12px;
@@ -3514,6 +3893,54 @@ aside .cv40 {
 .srow.is-row-playing .cv {
   animation: ms-cover-pulse 2.2s ease-in-out infinite;
   box-shadow: none;
+}
+
+/* Round icon-only play/pause button on every song list */
+.ms-row-play-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #121417;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  line-height: 1;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.ms-row-play-btn:hover {
+  background: var(--accent-hover);
+  color: #121417;
+}
+.ms-row-play-btn:active {
+  transform: scale(0.94);
+}
+aside .ms-row-play-btn,
+.overflow-panel .ms-row-play-btn {
+  width: 30px;
+  height: 30px;
+  font-size: 15px;
+}
+
+/* "Tap to play" pill when browser blocks autoplay on song-details.php */
+.np-tap-play-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #121417;
+  font: 600 13px/18px var(--body);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  margin: 0 auto;
 }
 
 /* Animated Equalizer on Playing Row & Header */
@@ -4201,6 +4628,54 @@ body.is-now-playing .mood-chip-btn.on {
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+/* ==================================================================
+   Subtle Animated Sage Ambient Background & Snow Canvas (All Pages)
+   ================================================================== */
+.ms-bg-drift {
+  position: fixed;
+  inset: -12%;
+  pointer-events: none;
+  z-index: -1;
+  background:
+    radial-gradient(42% 38% at 18% 22%, rgba(169, 192, 176, 0.12), transparent 70%),
+    radial-gradient(46% 42% at 84% 26%, rgba(169, 192, 176, 0.08), transparent 72%),
+    radial-gradient(48% 44% at 54% 82%, rgba(169, 192, 176, 0.09), transparent 72%);
+  animation: ms-bg-drift 34s ease-in-out infinite alternate;
+  will-change: transform;
+}
+body.is-now-playing .ms-bg-drift {
+  display: none;
+}
+@keyframes ms-bg-drift {
+  0% {
+    transform: translate3d(-2.5%, -1.5%, 0) scale(1.02);
+  }
+  50% {
+    transform: translate3d(2.5%, 1.8%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-1.2%, 2.5%, 0) scale(1.03);
+  }
+}
+
+.ms-snow-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-bg-drift {
+    animation: none !important;
+  }
+  .ms-snow-canvas {
+    display: none !important;
   }
 }
 

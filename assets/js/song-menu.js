@@ -639,7 +639,7 @@
     return btn;
   }
 
-  function openMenu(song, anchorEl) {
+  function openMenu(song, anchorEl, extraItems) {
     if (!song || !song.id || !anchorEl) return;
 
     // Clicking the same button closes it
@@ -679,6 +679,14 @@
     menuEl.appendChild(makeMenuItem('bi-share', 'Share', openShareModal));
     menuEl.appendChild(makeMenuItem(hidden ? 'bi-eye' : 'bi-eye-slash', hidden ? 'Show to friends' : 'Hide from friends', toggleHideSong));
 
+    if (Array.isArray(extraItems) && extraItems.length > 0) {
+      extraItems.forEach(function (extra) {
+        if (extra && extra.label && typeof extra.onClick === 'function') {
+          menuEl.appendChild(makeMenuItem(extra.icon || 'bi-dash-circle', extra.label, extra.onClick));
+        }
+      });
+    }
+
     menuEl.classList.remove('d-none');
 
     // Position safely inside viewport & ABOVE the footer player (unless footer is hidden on Now Playing)
@@ -699,7 +707,7 @@
     menuEl.style.top = top + 'px';
   }
 
-  function createButton(song, extraClass) {
+  function createButton(song, extraClass, extraItems) {
     var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'btn-s btn-sm2 ms-more-btn flex-shrink-0' + (extraClass ? ' ' + extraClass : '');
@@ -711,7 +719,7 @@
     btn.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
-      openMenu(song, btn);
+      openMenu(song, btn, extraItems);
     });
     return btn;
   }

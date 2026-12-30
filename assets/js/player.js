@@ -6,6 +6,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // Keys used to save player state in localStorage
   var STORAGE_KEY = 'musicspot_player_state';
   var CUSTOM_QUEUE_KEY = 'musicspot_custom_queue';
+  var AUTOPLAY_KEY = 'musicspot_autoplay_song';
   var currentUserId = (document.body && document.body.getAttribute('data-user-id')) || '0';
   var PERSONAL_QUEUE_KEY = 'musicspot_personal_queue_' + currentUserId;
 
@@ -307,10 +308,13 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // Save current song, position, volume, shuffle, repeat, and queue info in localStorage
-  function saveState() {
+  function saveState(overrideTime) {
+    var pos = (typeof overrideTime === 'number' && isFinite(overrideTime) && overrideTime >= 0)
+      ? overrideTime
+      : (audio.currentTime || 0);
     var state = {
       song: currentSong,
-      time: audio.currentTime || 0,
+      time: pos,
       volume: audio.muted ? 0 : audio.volume,
       shuffle: shuffleOn,
       repeat: repeatMode,
@@ -346,11 +350,115 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  // Update play/pause icons on both desktop and mobile
+  // Single function updating footer, song rows, search results, and sidebar play/pause buttons together
   function updatePlayIcons(isPlaying) {
-    var iconClass = isPlaying ? 'bi bi-pause-fill' : 'bi bi-play-fill';
+    var active = Boolean(isPlaying && currentSong);
+    var activeId = currentSong ? Number(currentSong.id) : 0;
+    var iconClass = active ? 'bi bi-pause-fill' : 'bi bi-play-fill';
     if (dPlayIcon) dPlayIcon.className = iconClass;
     if (mPlayIcon) mPlayIcon.className = iconClass;
+
+    var rowButtons = document.querySelectorAll('.js-row-play-btn, .js-play-song, .js-sidebar-play-btn');
+    rowButtons.forEach(function (btn) {
+      var sid = Number(btn.getAttribute('data-song-id') || 0);
+      if (!sid) {
+        var idxAttr = btn.getAttribute('data-song-index');
+        if (idxAttr !== null) {
+          var p = pageSongsList[Number(idxAttr)] || songs[Number(idxAttr)];
+          if (p) sid = Number(p.id);
+        } else {
+          var parentRow = btn.closest('[data-song-id]');
+          if (parentRow) sid = Number(parentRow.getAttribute('data-song-id') || 0);
+        }
+      }
+      var isThisPlaying = active && activeId > 0 && sid === activeId;
+      var icon = btn.querySelector('i');
+      if (icon) {
+        icon.className = isThisPlaying ? 'bi bi-pause-fill' : 'bi bi-play-fill';
+      }
+      btn.classList.toggle('is-playing', isThisPlaying);
+      btn.setAttribute('aria-pressed', isThisPlaying ? 'true' : 'false');
+      var songTitle = btn.getAttribute('data-song-title') || '';
+      btn.setAttribute('aria-label', (isThisPlaying ? 'Pause' : 'Play') + (songTitle ? ' ' + songTitle : ''));
+      btn.title = isThisPlaying ? 'Pause' : 'Play';
+    });
+  }
+
+  // Build a round icon-only play/pause button wired to toggle play/pause (never navigates)
+  function createRowPlayButton(song, onSelectNew) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'ms-row-play-btn js-row-play-btn';
+    btn.setAttribute('data-song-id', String(song.id));
+    btn.setAttribute('data-song-title', song.title || '');
+    btn.setAttribute('aria-label', 'Play ' + (song.title || 'song'));
+    var icon = document.createElement('i');
+    icon.className = 'bi bi-play-fill';
+    btn.appendChild(icon);
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (currentSong && Number(currentSong.id) === Number(song.id)) {
+        togglePlay();
+      } else if (typeof onSelectNew === 'function') {
+        onSelectNew(song);
+      } else {
+        loadSong(song, true, 0);
+      }
+    });
+    return btn;
+  }
+
+  // Handle clicking a song row body: play/keep song, save state & queue, and open song-details.php
+  // Inside a group room, queues the song and stays on the current page.
+  function openSongFromRow(song, queueList, mode) {
+    if (!song || !song.id) return;
+    if (isRoomActive()) {
+      window.musicSpotRoom.queueAdd([Number(song.id)], 'end');
+      return;
+    }
+
+    var isSameSong = Boolean(currentSong && Number(currentSong.id) === Number(song.id));
+    var detailsUrl = 'song-details.php?id=' + encodeURIComponent(song.id);
+
+    if (isSameSong) {
+      // Keep the current song and position without restarting
+      var wasPlaying = !audio.paused;
+      if (mode === 'library' && queueSource !== 'library') {
+        queueSource = 'library';
+        saveCustomQueue([]);
+      }
+      saveState();
+      try {
+        if (wasPlaying) sessionStorage.setItem(AUTOPLAY_KEY, String(song.id));
+        else sessionStorage.removeItem(AUTOPLAY_KEY);
+      } catch (e) {}
+      window.location.href = detailsUrl;
+      return;
+    }
+
+    // Switching to a different song: save queue + state + autoplay intent before navigating
+    if (mode === 'library') {
+      if (queueSource !== 'library') shufflePlayedIds = [];
+      queueSource = 'library';
+      saveCustomQueue([]);
+    } else if (Array.isArray(queueList)) {
+      queueSource = 'custom';
+      songs = queueList;
+      shufflePlayedIds = [];
+      saveCustomQueue(queueList);
+    }
+
+    currentSong = song;
+    currentIndex = songs.findIndex(function (item) {
+      return Number(item.id) === Number(song.id);
+    });
+    saveState(0);
+    recordPlay(song.id);
+    try {
+      sessionStorage.setItem(AUTOPLAY_KEY, String(song.id));
+    } catch (e) {}
+    window.location.href = detailsUrl;
   }
 
   // Highlight the active song row on index.php
@@ -738,95 +846,78 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  // Button listeners: Play buttons on index.php (All Songs -> full library queue)
+  // Button listeners: Play/Pause buttons on index.php (All Songs -> full library queue)
   document.querySelectorAll('.js-play-song').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
+      e.preventDefault();
       e.stopPropagation();
       var idx = Number(btn.getAttribute('data-song-index'));
       var picked = pageSongsList[idx] || songs[idx];
-      if (picked) {
+      if (!picked) return;
+      if (currentSong && Number(currentSong.id) === Number(picked.id)) {
+        togglePlay();
+      } else {
         playFromLibrary(picked);
       }
     });
   });
 
-  // Make clicking anywhere on a Dashboard All Songs row open Song Details
+  // Make clicking anywhere on a Dashboard All Songs row body play & open Song Details
   document.querySelectorAll('#song-list .js-song-row').forEach(function (row) {
     row.style.cursor = 'pointer';
     row.addEventListener('click', function (e) {
-      if (e.target.closest('button, a, i[role="button"]')) return;
-      var id = row.getAttribute('data-song-id');
-      if (id) {
+      if (e.target.closest('button, a, i[role="button"], .ms-more-btn, #ms-song-menu')) return;
+      var id = Number(row.getAttribute('data-song-id'));
+      var picked = pageSongsList.find(function (item) { return Number(item.id) === id; });
+      if (picked) {
+        openSongFromRow(picked, null, 'library');
+      } else if (id) {
         window.location.href = 'song-details.php?id=' + encodeURIComponent(id);
       }
     });
   });
 
-  // Overflow menu helpers for Recently Played and Most Listened cards
-  function closeAllOverflowMenus() {
-    document.querySelectorAll('.overflow-panel').forEach(function (panel) {
-      panel.classList.add('d-none');
-    });
-    document.querySelectorAll('.js-overflow-toggle').forEach(function (btn) {
-      btn.setAttribute('aria-expanded', 'false');
-    });
-  }
-
-  document.querySelectorAll('.js-overflow-toggle').forEach(function (btn) {
-    btn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      var targetId = btn.getAttribute('aria-controls');
-      var panel = targetId ? document.getElementById(targetId) : null;
-      if (!panel) return;
-      var wasOpen = !panel.classList.contains('d-none');
-      closeAllOverflowMenus();
-      if (!wasOpen) {
-        panel.classList.remove('d-none');
-        btn.setAttribute('aria-expanded', 'true');
-      }
-    });
-  });
-
-  // Prevent clicks inside an open overflow panel from closing via document click
-  document.querySelectorAll('.overflow-panel').forEach(function (panel) {
-    panel.addEventListener('click', function (e) {
-      e.stopPropagation();
-    });
-  });
-
-  document.addEventListener('click', closeAllOverflowMenus);
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') {
-      closeAllOverflowMenus();
-    }
-  });
-
-  // Click or keyboard Enter/Space on sidebar or overflow song rows
-  function playSidebarSong(row) {
+  // Click or keyboard Enter/Space on sidebar, friend-profile, or compatibility song rows
+  function openSidebarSong(row) {
     var id = row.getAttribute('data-song-id');
     var song = id ? sidebarSongs[String(id)] : null;
     if (song) {
-      closeAllOverflowMenus();
-      loadSong(song, true, 0);
+      openSongFromRow(song, null, 'keep');
     }
   }
 
   document.querySelectorAll('.js-sidebar-play').forEach(function (row) {
-    row.addEventListener('click', function () {
-      playSidebarSong(row);
+    if (row.classList.contains('js-artist-item')) return;
+    row.style.cursor = 'pointer';
+    row.addEventListener('click', function (e) {
+      if (e.target.closest('button, a, i[role="button"], .ms-more-btn, #ms-song-menu')) return;
+      openSidebarSong(row);
     });
     row.addEventListener('keydown', function (e) {
+      if (e.target.closest('button, a')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        playSidebarSong(row);
+        openSidebarSong(row);
       }
     });
   });
 
   document.querySelectorAll('.js-sidebar-play-btn').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
+      e.preventDefault();
       e.stopPropagation();
-      playSidebarSong(btn);
+      var id = btn.getAttribute('data-song-id');
+      if (!id) {
+        var row = btn.closest('[data-song-id]');
+        if (row) id = row.getAttribute('data-song-id');
+      }
+      var song = id ? sidebarSongs[String(id)] : null;
+      if (!song) return;
+      if (currentSong && Number(currentSong.id) === Number(song.id)) {
+        togglePlay();
+      } else {
+        loadSong(song, true, 0);
+      }
     });
   });
 
@@ -920,20 +1011,14 @@ document.addEventListener('DOMContentLoaded', function () {
       dur.className = 'd-none d-sm-inline';
       dur.textContent = song.duration_f;
 
-      var playBtn = document.createElement('button');
-      playBtn.type = 'button';
-      playBtn.className = 'btn-p btn-sm2';
-      playBtn.setAttribute('aria-label', 'Play ' + song.title);
-      playBtn.innerHTML = '<i class="bi bi-play-fill"></i><span class="d-none d-sm-inline">Play</span>';
-      playBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        playFromLibrary(song);
+      var playBtn = createRowPlayButton(song, function (s) {
+        playFromLibrary(s);
       });
 
       row.style.cursor = 'pointer';
       row.addEventListener('click', function (e) {
-        if (e.target.closest('button, a')) return;
-        window.location.href = 'song-details.php?id=' + encodeURIComponent(song.id);
+        if (e.target.closest('button, a, i[role="button"], .ms-more-btn, #ms-song-menu')) return;
+        openSongFromRow(song, null, 'library');
       });
 
       end.appendChild(dur);
@@ -945,6 +1030,7 @@ document.addEventListener('DOMContentLoaded', function () {
       row.appendChild(end);
       searchResults.appendChild(row);
     });
+    updatePlayIcons(!audio.paused);
   }
 
   function runSearch(query) {
@@ -1002,7 +1088,6 @@ document.addEventListener('DOMContentLoaded', function () {
   // Load all songs by a clicked artist from Recommended Artists
   function loadArtistSongs(artistName) {
     if (!artistName) return;
-    closeAllOverflowMenus();
     if (searchInput) searchInput.value = artistName;
     if (searchClear) searchClear.classList.remove('d-none');
 
@@ -1611,8 +1696,41 @@ document.addEventListener('DOMContentLoaded', function () {
       upNextQueue = [];
       savePersonalQueue();
     },
-    getCurrentSong: function () { return currentSong; }
+    getCurrentSong: function () { return currentSong; },
+    syncRowPlayButtons: function () { updatePlayIcons(!audio.paused); },
+    createRowPlayButton: createRowPlayButton,
+    openSongFromRow: openSongFromRow
   };
+
+  // Watch dynamically added song lists so their play/pause icons always stay in sync
+  if (typeof MutationObserver !== 'undefined') {
+    var iconSyncQueued = false;
+    var rowObserver = new MutationObserver(function (mutations) {
+      if (iconSyncQueued) return;
+      for (var i = 0; i < mutations.length; i++) {
+        var added = mutations[i].addedNodes;
+        for (var j = 0; j < added.length; j++) {
+          var node = added[j];
+          if (node.nodeType === 1 && (
+            (node.matches && node.matches('.js-row-play-btn, .js-play-song, .js-sidebar-play-btn')) ||
+            (node.querySelector && node.querySelector('.js-row-play-btn, .js-play-song, .js-sidebar-play-btn'))
+          )) {
+            iconSyncQueued = true;
+            requestAnimationFrame(function () {
+              iconSyncQueued = false;
+              updatePlayIcons(!audio.paused);
+            });
+            return;
+          }
+        }
+      }
+    });
+    rowObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
+  window.addEventListener('musicspot:room-state', function () {
+    updatePlayIcons(!audio.paused);
+  });
 
   fetchLikedIds();
 
@@ -1670,9 +1788,30 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (saved.song) {
-      // Load without auto-play so browsers do not block resume after navigation
-      loadSong(saved.song, false, Number(saved.time) || 0, true, 'restore');
+      var wantAutoplay = false;
+      try {
+        var autoId = sessionStorage.getItem(AUTOPLAY_KEY);
+        if (autoId && Number(autoId) === Number(saved.song.id)) {
+          wantAutoplay = true;
+          sessionStorage.removeItem(AUTOPLAY_KEY);
+        }
+      } catch (e) {}
+
+      // Load immediately; auto-play if navigated from a song row click
+      loadSong(saved.song, false, Number(saved.time) || 0, true, wantAutoplay ? 'row-click' : 'restore');
       if (dCurrent) dCurrent.textContent = formatTime(Number(saved.time) || 0);
+
+      if (wantAutoplay) {
+        audio.play().then(function () {
+          updatePlayIcons(true);
+        }).catch(function () {
+          updatePlayIcons(false);
+          showNotice('Tap to play');
+          window.dispatchEvent(new CustomEvent('musicspot:autoplay-blocked', {
+            detail: { songId: Number(saved.song.id) }
+          }));
+        });
+      }
     }
 
     // Re-load the full library queue in background after navigating to another page
