@@ -196,6 +196,7 @@ $moreIsActive = array_key_exists($currentPage, $moreNavItems);
           ></label>
         </div>
       </div>
+      <label for="menu-toggle" class="mobile-menu-backdrop" aria-hidden="true"></label>
       <nav class="mobile-menu" aria-label="Mobile">
         <?php foreach ($allNavItems as $file => $label): ?>
           <a href="<?php echo $file; ?>"<?php echo $currentPage === $file ? ' class="active"' : ''; ?>><?php echo $label; ?></a>
@@ -261,20 +262,36 @@ $moreIsActive = array_key_exists($currentPage, $moreNavItems);
           if (!insideAny) closeAllHeaderMenus('header-bell-menu');
         });
 
+        // Sync body scroll lock and Escape/outside close for the mobile menu
+        var menuToggleEl = document.getElementById('menu-toggle');
+        function syncMobileMenuLock() {
+          document.body.classList.toggle('menu-is-open', !!(menuToggleEl && menuToggleEl.checked));
+        }
+        if (menuToggleEl) {
+          menuToggleEl.addEventListener('change', syncMobileMenuLock);
+          syncMobileMenuLock();
+        }
+        window.addEventListener('pagehide', function () {
+          if (menuToggleEl) menuToggleEl.checked = false;
+          document.body.classList.remove('menu-is-open');
+        });
+
         document.addEventListener('keydown', function (e) {
           if (e.key === 'Escape') {
             closeAllHeaderMenus('');
-            var mt = document.getElementById('menu-toggle');
-            if (mt && mt.checked) mt.checked = false;
+            if (menuToggleEl && menuToggleEl.checked) {
+              menuToggleEl.checked = false;
+              syncMobileMenuLock();
+            }
           }
         });
 
-        // Close mobile menu when clicking outside the header capsule
+        // Close mobile menu when clicking outside the header capsule or menu
         document.addEventListener('click', function (e) {
-          var mt = document.getElementById('menu-toggle');
           var hdr = document.querySelector('header.topbar');
-          if (mt && mt.checked && hdr && !hdr.contains(e.target)) {
-            mt.checked = false;
+          if (menuToggleEl && menuToggleEl.checked && hdr && !hdr.contains(e.target)) {
+            menuToggleEl.checked = false;
+            syncMobileMenuLock();
           }
         });
 
@@ -282,6 +299,16 @@ $moreIsActive = array_key_exists($currentPage, $moreNavItems);
         var indicators = document.querySelectorAll('header.topbar .nav-indicator');
         for (var i = 1; i < indicators.length; i++) {
           indicators[i].parentNode.removeChild(indicators[i]);
+        }
+
+        // Darken navbar capsule when page is scrolled so content behind doesn't bleed through
+        var topbarEl = document.querySelector('header.topbar');
+        if (topbarEl) {
+          var syncTopbarScroll = function () {
+            topbarEl.classList.toggle('is-scrolled', (window.scrollY || window.pageYOffset || 0) > 12);
+          };
+          window.addEventListener('scroll', syncTopbarScroll, { passive: true });
+          syncTopbarScroll();
         }
       });
     </script>

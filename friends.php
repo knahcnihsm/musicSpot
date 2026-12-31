@@ -233,144 +233,77 @@ require_once __DIR__ . '/includes/header.php';
   </div>
 </div>
 
-<!-- My Active Note Centered Popup (box-less rotating CD matching friend popup) -->
-<div id="my-note-modal" class="ms-modal-backdrop fns-backdrop d-none" role="dialog" aria-modal="true" aria-labelledby="mns-song">
-  <button id="mns-close-btn" type="button" class="fns-close-btn" aria-label="Close">
+<!-- Notes Honeycomb Overlay (single merged popup: Big Center CD + Medium Honeycomb CDs) -->
+<div id="notes-honeycomb-modal" class="ms-modal-backdrop fns-backdrop fns-hc-backdrop d-none" role="dialog" aria-modal="true" aria-labelledby="hc-song-title">
+  <button id="hc-close-btn" type="button" class="fns-close-btn" aria-label="Close">
     <i class="bi bi-x-lg"></i>
   </button>
 
-  <div class="ms-modal fns-modal--bare">
-    <!-- Hidden legacy text nodes kept in DOM so friends.js continues to work -->
-    <span id="mns-artist" class="d-none"></span>
-    <span id="mns-clip-label" class="d-none">0:00 - 0:30</span>
+  <div id="hc-pan-stage" class="fns-hc-stage">
+    <div id="hc-cluster" class="fns-hc-cluster">
+      <!-- ONE DOM element per note CD (big in center via scale(1), medium on sides via scale(0.5)) -->
+      <div id="hc-cds" class="fns-hc-cds" aria-label="Active song notes"></div>
 
-    <div class="fns-stage-wrap">
-      <div class="fns-top-row">
-        <div id="mns-note-bubble" class="fns-bubble">
-          <p id="mns-text" class="fns-note-text d-none"></p>
-        </div>
-      </div>
-
-      <div id="mns-disc-stage" class="fns-disc-stage">
-        <div class="fns-disc-glow" aria-hidden="true"></div>
-        <div id="mns-disc" class="fns-disc" role="button" tabindex="0" aria-label="Play or pause song clip">
-          <span class="fns-disc-grooves" aria-hidden="true"></span>
-          <span class="fns-disc-shine" aria-hidden="true"></span>
-          <span id="mns-cover" class="fns-disc-cover a" aria-hidden="true"></span>
-          <span class="fns-disc-hole" aria-hidden="true"></span>
+      <!-- Separate Center UI Layer (fades cleanly during swap, never duplicated) -->
+      <div id="hc-ui" class="fns-hc-ui">
+        <div class="fns-hc-ui-top">
+          <div id="hc-note-bubble" class="fns-bubble">
+            <p id="hc-note-text" class="fns-note-text d-none"></p>
+          </div>
         </div>
 
-        <a id="mns-profile-link" href="profile.php" class="fns-avatar-link" aria-label="View your profile">
-          <span class="fns-thought-dot" aria-hidden="true"></span>
-          <span id="mns-avatar" class="av fns-avatar"></span>
-        </a>
+        <div class="fns-hc-ui-rim">
+          <a id="hc-profile-link" href="friends.php" class="fns-avatar-link" aria-label="View profile">
+            <span class="fns-thought-dot" aria-hidden="true"></span>
+            <span id="hc-avatar" class="av fns-avatar"></span>
+          </a>
 
-        <button id="mns-play-btn" type="button" class="fns-play-btn" aria-label="Play or pause song clip">
-          <i id="mns-play-icon" class="bi bi-play-fill"></i>
-          <span id="mns-play-label" class="visually-hidden">Play</span>
-        </button>
-      </div>
-
-      <div id="mns-song" class="fns-song-title text-truncate"></div>
-
-      <div id="mns-wave" class="fns-wave" aria-hidden="true">
-        <svg class="fns-wave-svg fns-wave-base" viewBox="0 0 300 28" preserveAspectRatio="none">
-          <path class="fns-wave-path" d="M0 14 Q15 2 30 14 T60 14 T90 14 T120 14 T150 14 T180 14 T210 14 T240 14 T270 14 T300 14"/>
-        </svg>
-        <div id="mns-progress" class="fns-wave-fill">
-          <svg class="fns-wave-svg fns-wave-accent" viewBox="0 0 300 28" preserveAspectRatio="none">
-            <path class="fns-wave-path" d="M0 14 Q15 2 30 14 T60 14 T90 14 T120 14 T150 14 T180 14 T210 14 T240 14 T270 14 T300 14"/>
-          </svg>
+          <button id="hc-play-btn" type="button" class="fns-play-btn" aria-label="Play or pause song clip">
+            <i id="hc-play-icon" class="bi bi-play-fill"></i>
+            <span id="hc-play-label" class="visually-hidden">Play</span>
+          </button>
         </div>
-      </div>
 
-      <div class="fns-actions">
-        <button id="mns-like-btn" type="button" class="fns-action-btn" aria-label="View likes" aria-expanded="false" aria-controls="mns-sheet-panel">
-          <i class="bi bi-heart"></i>
-          <span id="mns-like-count" class="fns-count-badge">0</span>
-        </button>
-      </div>
+        <div class="fns-hc-ui-bottom">
+          <div id="hc-song-title" class="fns-song-title text-truncate"></div>
 
-      <div class="fns-owner-actions">
-        <button id="mns-new-btn" type="button" class="fns-pill-btn">Leave a new note</button>
-        <button id="mns-delete-btn" type="button" class="fns-pill-btn fns-pill-danger">Delete note</button>
+          <div id="hc-wave" class="fns-wave" aria-hidden="true">
+            <svg class="fns-wave-svg fns-wave-base" viewBox="0 0 300 28" preserveAspectRatio="none">
+              <path class="fns-wave-path" d="M0 14 Q15 2 30 14 T60 14 T90 14 T120 14 T150 14 T180 14 T210 14 T240 14 T270 14 T300 14"/>
+            </svg>
+            <div id="hc-progress" class="fns-wave-fill">
+              <svg class="fns-wave-svg fns-wave-accent" viewBox="0 0 300 28" preserveAspectRatio="none">
+                <path class="fns-wave-path" d="M0 14 Q15 2 30 14 T60 14 T90 14 T120 14 T150 14 T180 14 T210 14 T240 14 T270 14 T300 14"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="fns-actions">
+            <button id="hc-like-btn" type="button" class="fns-action-btn" aria-label="Like note" aria-pressed="false" aria-controls="hc-sheet-panel">
+              <i id="hc-like-icon" class="bi bi-heart"></i>
+              <span id="hc-like-count" class="fns-count-badge d-none">0</span>
+            </button>
+          </div>
+
+          <div id="hc-owner-actions" class="fns-owner-actions d-none">
+            <button id="hc-new-btn" type="button" class="fns-pill-btn">Leave a new note</button>
+            <button id="hc-delete-btn" type="button" class="fns-pill-btn fns-pill-danger">Delete note</button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Glass Bottom Sheet for Owner Liked-by List -->
-  <div id="mns-sheet-panel" class="fns-sheet-panel" aria-hidden="true" aria-label="Liked by">
+  <div id="hc-sheet-panel" class="fns-sheet-panel" aria-hidden="true" aria-label="Liked by">
     <div class="fns-sheet-head">
-      <button id="mns-sheet-close" type="button" class="fns-sheet-close" aria-label="Close likes">
+      <button id="hc-sheet-close" type="button" class="fns-sheet-close" aria-label="Close likes">
         <span class="fns-drag-handle" aria-hidden="true"></span>
       </button>
-      <span id="mns-sheet-title" class="fns-sheet-heading">Liked by</span>
+      <span id="hc-sheet-title" class="fns-sheet-heading">Liked by</span>
     </div>
-    <div id="mns-sheet-list" class="fns-sheet-list" aria-live="polite"></div>
-    <div id="mns-sheet-error" class="fns-sheet-error d-none" role="alert"></div>
-  </div>
-</div>
-
-<!-- Friend Note Centered Popup (box-less Instagram-Notes style with rotating CD) -->
-<div id="friend-note-view-modal" class="ms-modal-backdrop fns-backdrop d-none" role="dialog" aria-modal="true" aria-labelledby="fns-song-title">
-  <button id="fns-close-btn" type="button" class="fns-close-btn" aria-label="Close">
-    <i class="bi bi-x-lg"></i>
-  </button>
-
-  <div class="ms-modal fns-modal--bare">
-    <!-- Hidden legacy text nodes kept in DOM so friends.js continues to work -->
-    <span id="fns-name" class="d-none"></span>
-    <span id="fns-time" class="d-none"></span>
-    <span id="fns-song-artist" class="d-none"></span>
-    <span id="fns-clip-label" class="d-none">0:00 - 0:30</span>
-
-    <div class="fns-stage-wrap">
-      <div class="fns-top-row">
-        <div id="fns-note-bubble" class="fns-bubble">
-          <p id="fns-note-text" class="fns-note-text d-none"></p>
-        </div>
-      </div>
-
-      <div id="fns-disc-stage" class="fns-disc-stage">
-        <div class="fns-disc-glow" aria-hidden="true"></div>
-        <div id="fns-disc" class="fns-disc" role="button" tabindex="0" aria-label="Play or pause song clip">
-          <span class="fns-disc-grooves" aria-hidden="true"></span>
-          <span class="fns-disc-shine" aria-hidden="true"></span>
-          <span id="fns-cover" class="fns-disc-cover a" aria-hidden="true"></span>
-          <span class="fns-disc-hole" aria-hidden="true"></span>
-        </div>
-
-        <a id="fns-profile-link" href="friends.php" class="fns-avatar-link" aria-label="View friend profile">
-          <span class="fns-thought-dot" aria-hidden="true"></span>
-          <span id="fns-avatar" class="av fns-avatar"></span>
-        </a>
-
-        <button id="fns-play-btn" type="button" class="fns-play-btn" aria-label="Play or pause song clip">
-          <i id="fns-play-icon" class="bi bi-play-fill"></i>
-          <span id="fns-play-label" class="visually-hidden">Play</span>
-        </button>
-      </div>
-
-      <div id="fns-song-title" class="fns-song-title text-truncate"></div>
-
-      <div id="fns-wave" class="fns-wave" aria-hidden="true">
-        <svg class="fns-wave-svg fns-wave-base" viewBox="0 0 300 28" preserveAspectRatio="none">
-          <path class="fns-wave-path" d="M0 14 Q15 2 30 14 T60 14 T90 14 T120 14 T150 14 T180 14 T210 14 T240 14 T270 14 T300 14"/>
-        </svg>
-        <div id="fns-progress" class="fns-wave-fill">
-          <svg class="fns-wave-svg fns-wave-accent" viewBox="0 0 300 28" preserveAspectRatio="none">
-            <path class="fns-wave-path" d="M0 14 Q15 2 30 14 T60 14 T90 14 T120 14 T150 14 T180 14 T210 14 T240 14 T270 14 T300 14"/>
-          </svg>
-        </div>
-      </div>
-
-      <div class="fns-actions">
-        <button id="fns-like-btn" type="button" class="fns-action-btn" aria-label="Like note" aria-pressed="false">
-          <i id="fns-like-icon" class="bi bi-heart"></i>
-          <span id="fns-like-count" class="d-none">0</span>
-        </button>
-      </div>
-    </div>
+    <div id="hc-sheet-list" class="fns-sheet-list" aria-live="polite"></div>
+    <div id="hc-sheet-error" class="fns-sheet-error d-none" role="alert"></div>
   </div>
 </div>
 

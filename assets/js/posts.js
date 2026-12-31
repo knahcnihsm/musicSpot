@@ -51,6 +51,110 @@ document.addEventListener('DOMContentLoaded', function () {
   var footerAudio = document.getElementById('audio-player');
   var footerWasPlaying = false;
   var videoObserver = null;
+  var audioDecodeObserver = null;
+  var sharedAudioCtx = null;
+  var waveformPeakCache = {}; // postId -> Array of normalized peak heights [0..1] | 'failed'
+  var audioPlayerControls = []; // { playerEl, redraw } for resize updates
+  var SPEED_OPTIONS = [1, 1.5, 2];
+
+  function formatAudioTime(sec) {
+    var s = Math.max(0, Math.floor(Number(sec) || 0));
+    var mins = Math.floor(s / 60);
+    var rem = s % 60;
+    return mins + ':' + (rem < 10 ? '0' : '') + rem;
+  }
+
+  function getSharedAudioContext() {
+    if (sharedAudioCtx) return sharedAudioCtx;
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    try {
+      sharedAudioCtx = new Ctx();
+    } catch (err) {
+      sharedAudioCtx = null;
+    }
+    return sharedAudioCtx;
+  }
+
+  // Decode an audio file once into ~60 normalized peak values
+  function decodePeaksForPost(postId, url, targetBars) {
+    var key = String(postId);
+    if (waveformPeakCache[key]) {
+      return Promise.resolve(waveformPeakCache[key]);
+    }
+    var ctx = getSharedAudioContext();
+    if (!ctx || typeof ctx.decodeAudioData !== 'function') {
+      waveformPeakCache[key] = 'failed';
+      return Promise.resolve('failed');
+    }
+    return fetch(url)
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.arrayBuffer();
+      })
+      .then(function (buf) {
+        return new Promise(function (resolve, reject) {
+          var p = ctx.decodeAudioData(buf, resolve, reject);
+          if (p && typeof p.then === 'function') {
+            p.then(resolve, reject);
+          }
+        });
+      })
+      .then(function (audioBuffer) {
+        var ch = audioBuffer.getChannelData(0);
+        var count = Math.max(24, targetBars || 60);
+        var block = Math.max(1, Math.floor(ch.length / count));
+        var peaks = [];
+        var maxPeak = 0.001;
+        for (var i = 0; i < count; i++) {
+          var start = i * block;
+          var end = Math.min(ch.length, start + block);
+          var sum = 0;
+          var peak = 0;
+          for (var j = start; j < end; j += Math.max(1, Math.floor((end - start) / 120))) {
+            var v = Math.abs(ch[j]);
+            if (v > peak) peak = v;
+            sum += v;
+          }
+          var val = (peak * 0.65) + ((sum / Math.max(1, Math.ceil((end - start) / Math.max(1, Math.floor((end - start) / 120))))) * 0.35);
+          peaks.push(val);
+          if (val > maxPeak) maxPeak = val;
+        }
+        var norm = peaks.map(function (v) {
+          return Math.max(0.12, Math.min(1, v / maxPeak));
+        });
+        waveformPeakCache[key] = norm;
+        return norm;
+      })
+      .catch(function () {
+        waveformPeakCache[key] = 'failed';
+        return 'failed';
+      });
+  }
+
+  // Lazy-decode waveform only when the audio card nears the screen
+  if ('IntersectionObserver' in window) {
+    audioDecodeObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        var el = entry.target;
+        audioDecodeObserver.unobserve(el);
+        if (typeof el._startWaveformDecode === 'function') {
+          el._startWaveformDecode();
+        }
+      });
+    }, { rootMargin: '250px 0px' });
+  }
+
+  var waveResizeTimer = null;
+  window.addEventListener('resize', function () {
+    clearTimeout(waveResizeTimer);
+    waveResizeTimer = setTimeout(function () {
+      audioPlayerControls.forEach(function (item) {
+        if (document.body.contains(item.playerEl)) item.redraw();
+      });
+    }, 120);
+  });
 
   function showAlert(msg, isError) {
     if (!alertBox) return;
@@ -307,6 +411,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 videoObserver.unobserve(mediaEl);
               }
             }
+            var apEl = card.querySelector('.post-audio-player');
+            if (apEl && audioDecodeObserver) {
+              audioDecodeObserver.unobserve(apEl);
+            }
             card.remove();
             showAlert('Post deleted.', false);
             if (feedEl && feedEl.children.length === 0) {
@@ -364,28 +472,323 @@ document.addEventListener('DOMContentLoaded', function () {
       }
       card.appendChild(vWrap);
     } else {
-      var audioWrap = document.createElement('div');
-      audioWrap.className = 'mb-3 p-2 rounded-3';
-      audioWrap.style.background = 'var(--s2)';
+      // Custom vinyl + real Web Audio waveform player
+      var playerEl = document.createElement('div');
+      playerEl.className = 'post-audio-player mb-3';
+
       var audioEl = document.createElement('audio');
       audioEl.src = post.file_url;
-      audioEl.controls = true;
       audioEl.preload = 'metadata';
-      audioEl.className = 'w-100';
+      audioEl.className = 'd-none';
 
-      // Audio plays only on click; duck footer player while playing
+      // Left: Vinyl disc with tagged song cover, else uploader photo, else initials
+      var vinylWrap = document.createElement('div');
+      vinylWrap.className = 'post-vinyl-wrap';
+
+      var disc = document.createElement('div');
+      disc.className = 'post-vinyl-disc';
+      disc.setAttribute('aria-hidden', 'true');
+
+      var grooves = document.createElement('span');
+      grooves.className = 'post-vinyl-grooves';
+      var shine = document.createElement('span');
+      shine.className = 'post-vinyl-shine';
+
+      var center = document.createElement('span');
+      center.className = 'post-vinyl-center';
+      var coverUrl = (post.song && post.song.cover_url) ? post.song.cover_url : (post.avatar_url || '');
+      if (coverUrl) {
+        var cImg = document.createElement('img');
+        cImg.src = coverUrl;
+        cImg.alt = '';
+        cImg.className = 'av-img';
+        center.appendChild(cImg);
+      } else if (window.musicSpotAvatar && typeof window.musicSpotAvatar.getInitials === 'function') {
+        center.textContent = window.musicSpotAvatar.getInitials(post.full_name, post.username);
+      } else {
+        center.textContent = (post.full_name || post.username || '?').slice(0, 2).toUpperCase();
+      }
+
+      var hole = document.createElement('span');
+      hole.className = 'post-vinyl-hole';
+
+      disc.appendChild(grooves);
+      disc.appendChild(shine);
+      disc.appendChild(center);
+      disc.appendChild(hole);
+
+      var playBtn = document.createElement('button');
+      playBtn.type = 'button';
+      playBtn.className = 'post-vinyl-play';
+      playBtn.setAttribute('aria-label', 'Play audio');
+      var playIcon = document.createElement('i');
+      playIcon.className = 'bi bi-play-fill';
+      playBtn.appendChild(playIcon);
+
+      vinylWrap.appendChild(disc);
+      vinylWrap.appendChild(playBtn);
+
+      // Right: Real waveform canvas (fallback progress bar), times, and speed button
+      var bodyWrap = document.createElement('div');
+      bodyWrap.className = 'post-audio-body';
+
+      var waveWrap = document.createElement('div');
+      waveWrap.className = 'post-wave-wrap';
+
+      var canvas = document.createElement('canvas');
+      canvas.className = 'post-wave-canvas';
+      canvas.setAttribute('role', 'slider');
+      canvas.setAttribute('tabindex', '0');
+      canvas.setAttribute('aria-label', 'Seek audio');
+      canvas.setAttribute('aria-valuemin', '0');
+      canvas.setAttribute('aria-valuemax', '100');
+      canvas.setAttribute('aria-valuenow', '0');
+
+      var fallbackTrack = document.createElement('div');
+      fallbackTrack.className = 'post-wave-fallback d-none';
+      fallbackTrack.setAttribute('role', 'slider');
+      fallbackTrack.setAttribute('tabindex', '0');
+      fallbackTrack.setAttribute('aria-label', 'Seek audio');
+      fallbackTrack.setAttribute('aria-valuemin', '0');
+      fallbackTrack.setAttribute('aria-valuemax', '100');
+      fallbackTrack.setAttribute('aria-valuenow', '0');
+      var fallbackFill = document.createElement('i');
+      fallbackTrack.appendChild(fallbackFill);
+
+      waveWrap.appendChild(canvas);
+      waveWrap.appendChild(fallbackTrack);
+
+      var metaRow = document.createElement('div');
+      metaRow.className = 'post-audio-meta';
+
+      var timesEl = document.createElement('span');
+      timesEl.className = 'mono post-audio-times';
+      var curTimeEl = document.createElement('span');
+      curTimeEl.textContent = '0:00';
+      var sepEl = document.createTextNode(' / ');
+      var durTimeEl = document.createElement('span');
+      durTimeEl.textContent = '0:00';
+      timesEl.appendChild(curTimeEl);
+      timesEl.appendChild(sepEl);
+      timesEl.appendChild(durTimeEl);
+
+      var speedBtn = document.createElement('button');
+      speedBtn.type = 'button';
+      speedBtn.className = 'post-speed-btn';
+      speedBtn.textContent = '1x';
+      speedBtn.setAttribute('aria-label', 'Playback speed 1x');
+      var speedIdx = 0;
+
+      speedBtn.addEventListener('click', function () {
+        speedIdx = (speedIdx + 1) % SPEED_OPTIONS.length;
+        var rate = SPEED_OPTIONS[speedIdx];
+        audioEl.playbackRate = rate;
+        speedBtn.textContent = rate + 'x';
+        speedBtn.setAttribute('aria-label', 'Playback speed ' + rate + 'x');
+      });
+
+      metaRow.appendChild(timesEl);
+      metaRow.appendChild(speedBtn);
+      bodyWrap.appendChild(waveWrap);
+      bodyWrap.appendChild(metaRow);
+
+      playerEl.appendChild(vinylWrap);
+      playerEl.appendChild(bodyWrap);
+      playerEl.appendChild(audioEl);
+
+      var peaks = null;
+      var usingFallback = false;
+      var decodeStarted = false;
+      var dragging = false;
+
+      function getProgressRatio() {
+        if (!isFinite(audioEl.duration) || audioEl.duration <= 0) return 0;
+        return Math.max(0, Math.min(1, audioEl.currentTime / audioEl.duration));
+      }
+
+      function drawWaveform() {
+        var ratio = getProgressRatio();
+        var pct = Math.round(ratio * 100);
+        canvas.setAttribute('aria-valuenow', String(pct));
+        fallbackTrack.setAttribute('aria-valuenow', String(pct));
+        curTimeEl.textContent = formatAudioTime(audioEl.currentTime);
+        if (isFinite(audioEl.duration) && audioEl.duration > 0) {
+          durTimeEl.textContent = formatAudioTime(audioEl.duration);
+        }
+
+        if (usingFallback) {
+          fallbackFill.style.width = (ratio * 100).toFixed(2) + '%';
+          return;
+        }
+
+        var cssW = canvas.clientWidth || 200;
+        var cssH = canvas.clientHeight || 52;
+        var dpr = Math.min(2, window.devicePixelRatio || 1);
+        if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+          canvas.width = Math.round(cssW * dpr);
+          canvas.height = Math.round(cssH * dpr);
+        }
+        var c2d = canvas.getContext('2d');
+        if (!c2d) return;
+        c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c2d.clearRect(0, 0, cssW, cssH);
+
+        // Fewer bars on small screens (380px), ~60 bars on desktop
+        var barCount = window.innerWidth <= 420 ? 36 : 60;
+        var source = Array.isArray(peaks) && peaks.length > 0 ? peaks : null;
+        var gap = 2;
+        var barW = Math.max(2, (cssW - (gap * (barCount - 1))) / barCount);
+        var actualCount = Math.max(12, Math.floor((cssW + gap) / (barW + gap)));
+        var midY = cssH / 2;
+
+        for (var i = 0; i < actualCount; i++) {
+          var norm = 0.22;
+          if (source) {
+            var sIdx = Math.min(source.length - 1, Math.floor((i / actualCount) * source.length));
+            norm = source[sIdx];
+          }
+          var h = Math.max(4, norm * (cssH - 6));
+          var x = i * (barW + gap);
+          var barRatio = (i + 0.5) / actualCount;
+          c2d.fillStyle = barRatio <= ratio ? '#A9C0B0' : 'rgba(154, 163, 175, 0.36)';
+          if (typeof c2d.roundRect === 'function') {
+            c2d.beginPath();
+            c2d.roundRect(x, midY - h / 2, barW, h, Math.min(2, barW / 2));
+            c2d.fill();
+          } else {
+            c2d.fillRect(x, midY - h / 2, barW, h);
+          }
+        }
+      }
+
+      function showFallbackBar() {
+        usingFallback = true;
+        canvas.classList.add('d-none');
+        fallbackTrack.classList.remove('d-none');
+        drawWaveform();
+      }
+
+      function startDecode() {
+        if (decodeStarted) return;
+        decodeStarted = true;
+        decodePeaksForPost(post.id, post.file_url, 60).then(function (result) {
+          if (result === 'failed' || !Array.isArray(result) || result.length === 0) {
+            showFallbackBar();
+          } else {
+            peaks = result;
+            drawWaveform();
+          }
+        });
+      }
+
+      playerEl._startWaveformDecode = startDecode;
+      audioPlayerControls.push({ playerEl: playerEl, redraw: drawWaveform });
+
+      function seekFromClientX(el, clientX) {
+        if (!isFinite(audioEl.duration) || audioEl.duration <= 0) return;
+        var rect = el.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        var ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        audioEl.currentTime = ratio * audioEl.duration;
+        drawWaveform();
+      }
+
+      function bindSeekEvents(el) {
+        el.addEventListener('pointerdown', function (e) {
+          dragging = true;
+          if (el.setPointerCapture) {
+            try { el.setPointerCapture(e.pointerId); } catch (err) {}
+          }
+          seekFromClientX(el, e.clientX);
+        });
+        el.addEventListener('pointermove', function (e) {
+          if (!dragging) return;
+          seekFromClientX(el, e.clientX);
+        });
+        el.addEventListener('pointerup', function () {
+          dragging = false;
+        });
+        el.addEventListener('pointercancel', function () {
+          dragging = false;
+        });
+        el.addEventListener('keydown', function (e) {
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            playBtn.click();
+            return;
+          }
+          if (!isFinite(audioEl.duration) || audioEl.duration <= 0) return;
+          if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            audioEl.currentTime = Math.min(audioEl.duration, audioEl.currentTime + 5);
+            drawWaveform();
+          } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            audioEl.currentTime = Math.max(0, audioEl.currentTime - 5);
+            drawWaveform();
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            audioEl.currentTime = 0;
+            drawWaveform();
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            audioEl.currentTime = audioEl.duration;
+            drawWaveform();
+          }
+        });
+      }
+
+      bindSeekEvents(canvas);
+      bindSeekEvents(fallbackTrack);
+
+      function syncPlayUI() {
+        var playing = !audioEl.paused && !audioEl.ended;
+        playerEl.classList.toggle('is-playing', playing);
+        playIcon.className = playing ? 'bi bi-pause-fill' : 'bi bi-play-fill';
+        playBtn.setAttribute('aria-label', playing ? 'Pause audio' : 'Play audio');
+      }
+
+      playBtn.addEventListener('click', function () {
+        if (!decodeStarted) startDecode();
+        if (audioEl.paused || audioEl.ended) {
+          if (audioEl.ended) audioEl.currentTime = 0;
+          claimSound(audioEl);
+          audioEl.play().catch(function () {
+            releaseSound(audioEl);
+            syncPlayUI();
+          });
+        } else {
+          audioEl.pause();
+        }
+      });
+
+      audioEl.addEventListener('loadedmetadata', drawWaveform);
+      audioEl.addEventListener('timeupdate', drawWaveform);
+      audioEl.addEventListener('seeked', drawWaveform);
       audioEl.addEventListener('play', function () {
         claimSound(audioEl);
+        syncPlayUI();
       });
       audioEl.addEventListener('pause', function () {
         releaseSound(audioEl);
+        syncPlayUI();
       });
       audioEl.addEventListener('ended', function () {
         releaseSound(audioEl);
+        syncPlayUI();
+        drawWaveform();
       });
 
-      audioWrap.appendChild(audioEl);
-      card.appendChild(audioWrap);
+      // Draw initial placeholder bars right away and lazy-decode when near viewport
+      drawWaveform();
+      if (audioDecodeObserver) {
+        audioDecodeObserver.observe(playerEl);
+      } else {
+        startDecode();
+      }
+
+      card.appendChild(playerEl);
+      requestAnimationFrame(drawWaveform);
     }
 
     // Caption (safe textContent)

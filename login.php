@@ -11,6 +11,7 @@ require_once __DIR__ . '/config/db.php';
 $error = '';
 $identifier = '';
 $registered = isset($_GET['registered']) && $_GET['registered'] === '1';
+$resetSuccess = isset($_GET['reset']) && $_GET['reset'] === '1';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $identifier = trim($_POST['identifier'] ?? '');
@@ -88,6 +89,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           </div>
         <?php endif; ?>
 
+        <?php if ($resetSuccess): ?>
+          <div class="alert alert-success py-2 px-3 small" role="status">
+            Password updated. Please log in.
+          </div>
+        <?php endif; ?>
+
         <div
           id="form-error"
           class="alert alert-danger py-2 px-3 small <?php echo $error === '' ? 'd-none' : ''; ?>"
@@ -110,14 +117,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
           <div class="mb-4">
             <label class="flabel" for="password">Password</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              class="inp"
-              placeholder="Enter your password"
-              required
-            />
+            <div class="pw-field">
+              <input
+                id="password"
+                name="password"
+                type="password"
+                class="inp pw-inp"
+                placeholder="Enter your password"
+                required
+              />
+              <button
+                type="button"
+                class="pw-toggle-btn"
+                data-toggle-password="#password"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <i class="bi bi-eye" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="text-end mt-2">
+              <a href="forgot-password.php" class="small c-sage">Forgot password?</a>
+            </div>
           </div>
 
           <button type="submit" class="btn-p btn-block">Login</button>
@@ -130,5 +151,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       </div>
     </main>
     <script src="assets/js/main.js" defer></script>
+    <script src="assets/js/password-toggle.js?v=<?php echo (int) @filemtime(__DIR__ . '/assets/js/password-toggle.js'); ?>" defer></script>
   </body>
 </html>

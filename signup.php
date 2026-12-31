@@ -146,26 +146,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
           <div class="mb-3">
             <label class="flabel" for="password">Password</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              class="inp"
-              placeholder="At least 6 characters"
-              required
-            />
+            <div class="pw-field">
+              <input
+                id="password"
+                name="password"
+                type="password"
+                class="inp pw-inp"
+                placeholder="At least 6 characters"
+                required
+              />
+              <button
+                type="button"
+                class="pw-toggle-btn"
+                data-toggle-password="#password"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <i class="bi bi-eye" aria-hidden="true"></i>
+              </button>
+            </div>
           </div>
 
           <div class="mb-4">
             <label class="flabel" for="confirm_password">Confirm Password</label>
-            <input
-              id="confirm_password"
-              name="confirm_password"
-              type="password"
-              class="inp"
-              placeholder="Re-enter password"
-              required
-            />
+            <div class="pw-field">
+              <input
+                id="confirm_password"
+                name="confirm_password"
+                type="password"
+                class="inp pw-inp"
+                placeholder="Re-enter password"
+                required
+              />
+              <button
+                type="button"
+                class="pw-toggle-btn"
+                data-toggle-password="#confirm_password"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <i class="bi bi-eye" aria-hidden="true"></i>
+              </button>
+            </div>
           </div>
 
           <button type="submit" class="btn-p btn-block">Sign Up</button>
@@ -178,5 +200,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       </div>
     </main>
     <script src="assets/js/main.js" defer></script>
+    <script src="assets/js/password-toggle.js?v=<?php echo (int) @filemtime(__DIR__ . '/assets/js/password-toggle.js'); ?>" defer></script>
   </body>
 </html>
